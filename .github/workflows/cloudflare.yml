@@ -1,0 +1,60 @@
+name: Cloudflare connection
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Verify Cloudflare account access
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check account using the Cloudflare API
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import http.client
+          import json
+          import os
+          import re
+          import sys
+
+          def fail(message):
+              sys.exit(f"::error::{message}")
+
+          account = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
+          token = os.environ["CLOUDFLARE_API_TOKEN"].strip()
+          missing = [key for key in ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN")
+                     if not os.environ[key].strip()]
+          if missing:
+              fail("Missing GitHub Actions secrets: " + ", ".join(missing))
+          if not re.fullmatch(r"[a-fA-F0-9]{32}", account):
+              fail("Check CLOUDFLARE_ACCOUNT_ID. Expected a 32-digit hexadecimal account ID.")
+          if not token.isascii() or not token.isprintable() or " " in token:
+              fail("Check CLOUDFLARE_API_TOKEN. Enter only the API token.")
+
+          connection = http.client.HTTPSConnection("api.cloudflare.com", timeout=20)
+          try:
+              connection.request("GET", f"/client/v4/accounts/{account}",
+                                 headers={"Authorization": f"Bearer {token}"})
+              response = connection.getresponse()
+              if response.status in (401, 403, 404):
+                  fail(f"HTTP {response.status}. Check token, target account and Account Settings Read permission.")
+              if response.status != 200:
+                  fail(f"Cloudflare API returned HTTP {response.status}.")
+              data = json.load(response)
+          except (OSError, http.client.HTTPException, ValueError):
+              fail("Unable to read a valid response from Cloudflare.")
+          finally:
+              connection.close()
+
+          if data.get("success") is not True or (data.get("result") or {}).get("id") != account.lower():
+              fail("Cloudflare did not confirm the configured account.")
+          print("Cloudflare account access verified.")
+          PY
