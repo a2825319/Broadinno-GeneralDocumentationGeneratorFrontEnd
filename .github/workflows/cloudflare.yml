@@ -9,11 +9,11 @@ permissions: {}
 
 jobs:
   verify:
-    name: Verify Cloudflare account access
+    name: Verify Cloudflare account and Pages access
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Check account using the Cloudflare API
+      - name: Check access to Pages in the configured account
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -39,22 +39,33 @@ jobs:
           if not token.isascii() or not token.isprintable() or " " in token:
               fail("Check CLOUDFLARE_API_TOKEN. Enter only the API token.")
 
-          connection = http.client.HTTPSConnection("api.cloudflare.com", timeout=20)
-          try:
-              connection.request("GET", f"/client/v4/accounts/{account}",
-                                 headers={"Authorization": f"Bearer {token}"})
-              response = connection.getresponse()
-              if response.status in (401, 403, 404):
-                  fail(f"HTTP {response.status}. Check token, target account and Account Settings Read permission.")
-              if response.status != 200:
-                  fail(f"Cloudflare API returned HTTP {response.status}.")
-              data = json.load(response)
-          except (OSError, http.client.HTTPException, ValueError):
-              fail("Unable to read a valid response from Cloudflare.")
-          finally:
-              connection.close()
+          def get(path):
+              connection = http.client.HTTPSConnection("api.cloudflare.com", timeout=20)
+              try:
+                  connection.request("GET", f"/client/v4/accounts/{account.lower()}{path}",
+                                     headers={"Authorization": f"Bearer {token}"})
+                  response = connection.getresponse()
+                  if response.status != 200:
+                      return response.status, None
+                  data = json.load(response)
+                  return response.status, data.get("result") if data.get("success") is True else None
+              except (OSError, http.client.HTTPException, ValueError):
+                  fail("Unable to read a valid response from Cloudflare.")
+              finally:
+                  connection.close()
 
-          if data.get("success") is not True or (data.get("result") or {}).get("id") != account.lower():
+          status, details = get("")
+          if status == 403:
+              print("Account details unavailable. Checking Pages access directly.")
+          elif status != 200:
+              fail(f"Account API returned HTTP {status}. Check the account ID and API token.")
+          elif not isinstance(details, dict) or details.get("id") != account.lower():
               fail("Cloudflare did not confirm the configured account.")
-          print("Cloudflare account access verified.")
+          else:
+              print("Cloudflare account access verified.")
+
+          status, projects = get("/pages/projects?per_page=1")
+          if not isinstance(projects, list):
+              fail(f"Pages API returned HTTP {status}. Check the account ID, token and Cloudflare Pages permission.")
+          print("Cloudflare Pages read access verified for the configured account.")
           PY
