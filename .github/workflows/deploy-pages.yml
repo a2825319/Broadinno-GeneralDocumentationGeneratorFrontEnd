@@ -1,0 +1,76 @@
+name: Deploy Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build static site
+        env:
+          NEXT_PUBLIC_BACKEND_API_BASE_URL: ${{ vars.NEXT_PUBLIC_BACKEND_API_BASE_URL }}
+        run: npm run build
+      - name: Create Pages project if needed
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+
+          account = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
+          token = os.environ["CLOUDFLARE_API_TOKEN"].strip()
+          if not account or not token:
+              sys.exit("::error::Cloudflare account ID or API token is missing.")
+          base = f"https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects"
+          name = "broadinno-general-documentation-generator"
+          headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+
+          def request(url, method="GET", payload=None):
+              body = json.dumps(payload).encode() if payload is not None else None
+              req = urllib.request.Request(url, data=body, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as response:
+                      return response.status, json.load(response)
+              except urllib.error.HTTPError as error:
+                  return error.code, json.load(error)
+
+          status, result = request(f"{base}/{name}")
+          if status == 200 and result.get("success"):
+              print(f"Pages project {name} already exists.")
+          elif status == 404:
+              status, result = request(base, "POST", {"name": name, "production_branch": "main"})
+              if status not in (200, 201) or not result.get("success"):
+                  print(f"::error::Could not create Pages project. Cloudflare HTTP {status}. Check Pages Edit permission or project name.")
+                  sys.exit(1)
+              print(f"Created Pages project {name}.")
+          else:
+              print(f"::error::Could not check Pages project. Cloudflare HTTP {status}. Check Pages Edit permission.")
+              sys.exit(1)
+          PY
+      - name: Upload site to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy out --project-name=broadinno-general-documentation-generator --branch=main
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}

@@ -801,7 +801,7 @@ export function ExpertKnowledgeForm(props: { entryId?: string; readOnly?: boolea
             </Button>
             {readOnly ? (
               <Button type="button" asChild>
-                <Link href={`/expert-knowledge/${selectedEntry?.id}/edit`}>
+                <Link href={`/expert-knowledge/edit?entryId=${encodeURIComponent(selectedEntry?.id ?? "")}`}>
                   編輯
                 </Link>
               </Button>

@@ -378,7 +378,7 @@ function ExpertKnowledgeContent() {
           </Button>
           {canEdit ? (
             <Button type="button" variant="outline" size="sm" asChild>
-              <Link href={`/expert-knowledge/${params.row.id}/edit`}>
+              <Link href={`/expert-knowledge/edit?entryId=${encodeURIComponent(params.row.id)}`}>
                 <Pencil className="h-4 w-4" />
                 編輯
               </Link>

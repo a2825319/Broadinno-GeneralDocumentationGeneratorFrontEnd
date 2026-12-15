@@ -3,4 +3,6 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
 })
 module.exports = withBundleAnalyzer({
   devIndicators: false,
+  output: 'export',
+  images: { unoptimized: true },
 })
