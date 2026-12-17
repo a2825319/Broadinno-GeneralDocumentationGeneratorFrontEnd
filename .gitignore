@@ -4,6 +4,8 @@ out/
 .env
 .env.*
 !.env.example
+.dev.vars*
+.wrangler/
 *.tsbuildinfo
 next-env.d.ts
 playwright-report/
