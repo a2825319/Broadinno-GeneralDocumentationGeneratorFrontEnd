@@ -172,11 +172,18 @@ function ReportGeneratorContent() {
 
   useEffect(() => {
     let active = true;
+    const search = new URLSearchParams(window.location.search);
+    const requestedThread = search.get("thread");
+    const startNew = search.get("new") === "1";
     void fetchReportThreads()
       .then((items) => {
         if (!active) return;
         setThreads(items);
-        setActiveThreadId(items[0]?.id ?? crypto.randomUUID());
+        const selected = startNew ? undefined : requestedThread
+          ? items.find(({ id }) => id === requestedThread)
+          : items[0];
+        setActiveThreadId(selected?.id ?? crypto.randomUUID());
+        if (requestedThread && !startNew && !selected) setError("找不到這筆報告對話紀錄");
       })
       .catch((cause) => {
         if (!active) return;

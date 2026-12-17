@@ -1,202 +1,32 @@
 "use client";
 
-import { cn } from "@/utils/cn";
-import { usePathname, useRouter } from "next/navigation";
-import { ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
-import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
-import HistoryEduIcon from "@mui/icons-material/HistoryEdu";
-import HomeIcon from "@mui/icons-material/Home";
-import PsychologyAltIcon from "@mui/icons-material/PsychologyAlt";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { Close as PopoverClose } from "@radix-ui/react-popover";
 import FunctionsIcon from "@mui/icons-material/Functions";
-import {
-  Bot,
-  ChevronDown,
-  Database,
-  FileText,
-  LogOut,
-  Shield,
-  ShieldCheck,
-  UserRound,
-} from "lucide-react";
-import {
-  getStoredAuthUser,
-  getMembershipAccessToken,
-  logoutMembership,
-  type AuthUser,
-} from "@/services/api/membershipAuthApi";
+import { Bot, ChevronDown, Database, FileText, History, House, LayoutGrid, Library, LogOut, Settings } from "lucide-react";
+import { toast } from "sonner";
+
+import { useWorkspace } from "@/hooks/useWorkspace";
+import { clearAuthTokens, logoutMembership } from "@/services/api/membershipAuthApi";
+import { cn } from "@/utils/cn";
 import {
   METRIC_FORMULA_CATEGORIES,
   getMetricFormulaCategoryLabel,
   getMetricFormulasByCategory,
   type MetricFormulaCategoryKey,
 } from "@/data/metricFormula";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "./ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
-import { toast } from "sonner";
 
-export const ActiveLink = (props: {
-  href: string;
-  children: ReactNode;
-  icon: ReactNode;
-  activeClassName?: string;
-  exact?: boolean;
-}) => {
-  const pathname = usePathname();
-  const isActive =
-    pathname === props.href ||
-    (!props.exact &&
-      props.href !== "/" &&
-      pathname.startsWith(`${props.href}/`));
-  return (
-    <Link
-      href={props.href}
-      className={cn(
-        "rounded-full border border-[#cfe4f2] bg-white px-4 py-2 text-sm font-medium text-[#12344a] transition-colors duration-200",
-        "flex items-center gap-2 whitespace-nowrap",
-        !isActive &&
-          "hover:border-[#57A6D4] hover:bg-[#eef7fc] hover:text-[#0f3f5d]",
-        isActive &&
-          (props.activeClassName ??
-            "cursor-default border-[#57A6D4] bg-[#57A6D4] text-white"),
-      )}
-      aria-current={isActive ? "page" : undefined}
-    >
-      <span>{props.children}</span>
-      <span
-        className={cn(
-          "flex items-center text-[#57A6D4] transition-colors",
-          isActive ? "text-white" : "group-hover:text-[#0f3f5d]",
-        )}
-      >
-        {props.icon}
-      </span>
-    </Link>
-  );
-};
-
-const navButtonClassName =
-  "rounded-full border border-[#cfe4f2] bg-white px-4 py-2 text-sm font-medium text-[#12344a] transition-colors duration-200 flex items-center gap-2 whitespace-nowrap hover:border-[#57A6D4] hover:bg-[#eef7fc] hover:text-[#0f3f5d]";
-
-function getTopBarTitleConfig(pathname: string) {
-  if (pathname.startsWith("/report-generator")) {
-    return {
-      title: "跨領域報告產生器",
-      icon: <FileText className="h-5 w-5" />,
-      className:
-        "border-teal-200 bg-teal-50/80 text-teal-900 shadow-[0_8px_24px_rgba(15,118,110,0.10)]",
-      accentClassName: "bg-teal-600",
-      labelClassName: "text-teal-700",
-    };
-  }
-
-  if (
-    pathname.startsWith("/chatbot") ||
-    pathname.startsWith("/expert-knowledge") ||
-    pathname.startsWith("/external-knowledge")
-  ) {
-    return {
-      title: "授信 AI 助理",
-      icon: <Bot className="h-5 w-5" />,
-      className:
-        "border-[#cfe4f2] bg-[#eef7fc]/90 text-[#12344a] shadow-[0_8px_24px_rgba(48,169,216,0.12)]",
-      accentClassName: "bg-[#57A6D4]",
-      labelClassName: "text-[#2d689d]",
-    };
-  }
-
-  if (pathname.startsWith("/membership")) {
-    return {
-      title: "會員權限管理",
-      icon: <ShieldCheck className="h-5 w-5" />,
-      className:
-        "border-indigo-200 bg-indigo-50/80 text-indigo-950 shadow-[0_8px_24px_rgba(79,70,229,0.10)]",
-      accentClassName: "bg-indigo-600",
-      labelClassName: "text-indigo-700",
-    };
-  }
-
-  return null;
-}
-
-export function TopBarTitle() {
-  const pathname = usePathname();
-  const config = getTopBarTitleConfig(pathname);
-
-  if (!config) return null;
-
-  return (
-    <span
-      className={cn(
-        "inline-flex min-w-0 items-center gap-3 rounded-lg border px-3 py-2",
-        config.className,
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white",
-          config.accentClassName,
-        )}
-      >
-        {config.icon}
-      </span>
-      <span
-        aria-hidden="true"
-        className={cn("h-8 w-1 shrink-0 rounded-full", config.accentClassName)}
-      />
-      <span className="min-w-0">
-        <span
-          className={cn(
-            "block text-[10px] font-semibold uppercase leading-none",
-            config.labelClassName,
-          )}
-        >
-          CURRENT
-        </span>
-        <span className="mt-1 block truncate text-base font-semibold leading-tight md:text-lg">
-          {config.title}
-        </span>
-      </span>
-    </span>
-  );
-}
-
-function HomeNavButton() {
-  return (
-    <Link
-      href="/"
-      aria-label="回到主頁"
-      title="回到主頁"
-      className="flex h-9 w-9 items-center justify-center rounded-full border border-[#cfe4f2] bg-white text-[#12344a] transition-colors duration-200 hover:border-[#57A6D4] hover:bg-[#eef7fc] hover:text-[#0f3f5d]"
-    >
-      <HomeIcon sx={{ fontSize: 18 }} />
-    </Link>
-  );
-}
-
-function FormulaHelperDialog() {
+function FormulaHelperDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [selectedCategory, setSelectedCategory] =
     useState<MetricFormulaCategoryKey>("solvency_analysis");
   const formulas = getMetricFormulasByCategory(selectedCategory);
 
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <button type="button" className={navButtonClassName}>
-          <span>公式小幫手</span>
-          <span className="flex items-center text-[#57A6D4] transition-colors">
-            <FunctionsIcon sx={{ fontSize: 18 }} />
-          </span>
-        </button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="h-[85vh] max-w-6xl overflow-hidden border-[#d6e8f4] bg-[#f8fcff] p-0">
         <div className="flex h-full min-h-0 flex-col">
           <DialogHeader className="border-b border-[#d6e8f4] bg-white px-8 py-6 text-left">
@@ -310,175 +140,127 @@ function FormulaHelperDialog() {
   );
 }
 
-function MembershipDynamicNav() {
-  return (
-    <ActiveLink
-      href="/membership"
-      icon={<ShieldCheck className="h-[18px] w-[18px]" />}
-      activeClassName="cursor-default border-indigo-600 bg-indigo-600 text-white"
-    >
-      會員權限管理
-    </ActiveLink>
-  );
-}
-
-function LogoutButton() {
+function AccountMenu() {
   const router = useRouter();
-  const pathname = usePathname();
-  const [hasToken, setHasToken] = useState(false);
-  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
-  const [isOpen, setIsOpen] = useState(false);
+  const { user, data } = useWorkspace();
+  if (!user) return null;
 
-  useEffect(() => {
-    setHasToken(Boolean(getMembershipAccessToken()));
-    setAuthUser(getStoredAuthUser());
-    setIsOpen(false);
-  }, [pathname]);
+  const displayName = user.displayName || user.username;
+  const initials = Array.from(displayName.trim()).slice(0, 2).join("").toUpperCase();
+  const roles = data?.roleNames.join("、");
 
   async function handleLogout() {
     try {
       await logoutMembership();
-      toast.success("已登出");
+    } catch {
+      // The browser can still clear its local session.
     } finally {
-      setHasToken(false);
-      setAuthUser(null);
-      setIsOpen(false);
+      clearAuthTokens();
+      toast.success("已登出");
       router.replace("/login");
     }
   }
 
-  if (!hasToken) return null;
-
-  const displayName = authUser?.displayName || authUser?.username || "使用者";
-  const accountText = authUser?.username
-    ? `${displayName}（${authUser.username}）`
-    : displayName;
-  const initials = getUserInitials(displayName);
-
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover>
       <PopoverTrigger asChild>
         <button
           type="button"
-          title={accountText}
-          aria-label={`目前登入帳號：${accountText}`}
-          className="ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#cfe4f2] bg-[#12344a] text-sm font-semibold text-white shadow-sm transition-colors hover:border-[#57A6D4] hover:bg-[#0f3f5d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#57A6D4] focus-visible:ring-offset-2"
+          aria-label={`目前登入帳號：${displayName}`}
+          className="flex min-w-0 items-center gap-2 rounded-xl px-1.5 py-1 text-left hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
         >
-          {initials}
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#dcecff] text-sm font-extrabold text-[#164a8c] sm:h-11 sm:w-11">
+            {initials}
+          </span>
+          <span className="hidden min-w-0 sm:block">
+            <span className="block truncate text-sm font-bold text-slate-950">{displayName}</span>
+            {roles ? <span title={roles} className="block max-w-28 truncate text-xs text-[#405c80]">{roles}</span> : null}
+          </span>
+          <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-[#365577]" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 rounded-lg border-[#d6e8f4] p-2">
-        <div className="flex items-center gap-3 border-b border-[#e3f0f7] px-2 py-2.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#12344a] text-sm font-semibold text-white">
-            {initials}
-          </div>
-          <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-[#12344a]">{displayName}</div>
-            {authUser?.username ? <div className="truncate text-xs text-[#5d7b90]">{authUser.username}</div> : null}
-            {authUser?.email ? <div className="truncate text-xs text-[#5d7b90]">{authUser.email}</div> : null}
-          </div>
+      <PopoverContent align="end" className="w-64 rounded-xl border-[#d7e3f2] bg-white p-2">
+        <div className="border-b border-slate-200 px-3 py-2">
+          <div className="truncate text-sm font-bold text-slate-950">{displayName}</div>
+          <div className="truncate text-xs text-slate-600">{user.username}</div>
+          <div className="truncate text-xs text-slate-600">{user.email}</div>
         </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="mt-2 flex w-full items-center justify-between rounded-md px-3 py-2 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50"
-        >
-          <span className="flex items-center gap-2">
-            <LogOut className="h-4 w-4" />
-            登出
-          </span>
-          <ChevronDown className="h-4 w-4 rotate-[-90deg]" />
+        <button type="button" onClick={handleLogout} className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-700 hover:bg-rose-50">
+          <LogOut aria-hidden="true" className="h-4 w-4" /> 登出
         </button>
       </PopoverContent>
     </Popover>
   );
 }
 
-function getUserInitials(name: string) {
-  const value = name.trim();
-  if (!value) return <UserRound className="h-5 w-5" />;
-  const segments = value.split(/\s+/).filter(Boolean);
-  if (segments.length >= 2) return `${segments[0][0]}${segments[1][0]}`.toUpperCase();
-  return value.slice(0, 2).toUpperCase();
-}
+const primaryLink = "flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-2.5 text-sm font-bold text-[#334f75] transition-colors hover:bg-blue-50 hover:text-[#0549a0] aria-[current=page]:bg-[#deecff] aria-[current=page]:text-[#064fae] sm:px-4 sm:text-base";
+const menuLink = "flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-[#203654] hover:bg-blue-50 hover:text-[#0549a0]";
 
 export function Navbar() {
   const pathname = usePathname();
-  const isReportGeneratorSection = pathname.startsWith("/report-generator");
-  const isMembershipSection = pathname.startsWith("/membership");
-  const isChatbotSection =
-    pathname.startsWith("/chatbot") ||
-    pathname.startsWith("/expert-knowledge") ||
-    pathname.startsWith("/external-knowledge");
-  const isAuthSection =
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/forgot-password") ||
-    pathname.startsWith("/reset-password") ||
-    pathname.startsWith("/verify-email");
-  const hasSectionNav =
-    isChatbotSection || isReportGeneratorSection || isMembershipSection;
-
-  if (isAuthSection) return null;
-
-  if (pathname === "/") {
-    return <LogoutButton />;
-  }
+  const { data } = useWorkspace();
+  const [formulaOpen, setFormulaOpen] = useState(false);
+  const features = data?.features;
+  const isAuthSection = /^\/(login|forgot-password|reset-password|verify-email)(\/|$)/.test(pathname);
+  const isAdmin = pathname.startsWith("/membership");
+  const isApplication = ["/chatbot", "/negative-news", "/expert-knowledge", "/external-knowledge", "/report-generator"]
+    .some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  const applicationLinks = [
+    { visible: features?.chat, href: "/chatbot", label: "授信 AI 助理", Icon: Bot },
+    { visible: features?.reports, href: "/report-generator", label: "跨領域報告產生器", Icon: FileText },
+    { visible: features?.reportHistory, href: "/report-generator/history", label: "舊版徵審歷史", Icon: History },
+    { visible: features?.expertKnowledge, href: "/expert-knowledge", label: "專家知識庫", Icon: Library },
+    { visible: features?.warehouse, href: "/external-knowledge", label: "資料倉儲", Icon: Database },
+  ].filter(({ visible }) => visible);
 
   return (
-    <nav className="flex min-w-0 items-center overflow-x-auto">
-      <div className="mr-[15px]">
-        <HomeNavButton />
-      </div>
-      {hasSectionNav ? (
-        <div className="flex flex-nowrap items-center gap-2 rounded-full border border-[#d6e8f4] bg-[#f8fcff] p-1.5">
-          {isChatbotSection ? (
-            <>
-              <ActiveLink
-                href="/chatbot"
-                icon={<AutoAwesomeIcon sx={{ fontSize: 18 }} />}
-              >
-                授信AI助理
-              </ActiveLink>
-              <ActiveLink
-                href="/expert-knowledge"
-                icon={<PsychologyAltIcon sx={{ fontSize: 18 }} />}
-              >
-                專家知識庫
-              </ActiveLink>
-              <ActiveLink
-                href="/external-knowledge"
-                icon={<Database className="h-[18px] w-[18px]" />}
-              >
-                資料倉儲
-              </ActiveLink>
-              <FormulaHelperDialog />
-            </>
-          ) : null}
-          {isReportGeneratorSection ? (
-            <>
-              <ActiveLink
-                href="/report-generator"
-                icon={<FileText className="h-[18px] w-[18px]" />}
-                activeClassName="cursor-default border-[rgb(47_143_131)] bg-[rgb(47_143_131)] text-white"
-                exact
-              >
-                跨領域報告產生器
-              </ActiveLink>
-              <ActiveLink
-                href="/report-generator/history"
-                icon={<HistoryEduIcon sx={{ fontSize: 18 }} />}
-                activeClassName="cursor-default border-[rgb(47_143_131)] bg-[rgb(47_143_131)] text-white"
-              >
-                舊版徵審歷史
-              </ActiveLink>
-            </>
-          ) : null}
-          {isMembershipSection ? (
-            <MembershipDynamicNav />
-          ) : null}
-        </div>
+    <div className="mx-auto grid min-h-[64px] max-w-[1680px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 sm:px-6 lg:min-h-[70px] lg:grid-cols-[1fr_auto_1fr] lg:px-10">
+      <Link href="/" className="col-start-1 row-start-1 justify-self-start whitespace-nowrap py-3 text-base font-extrabold tracking-tight text-[#102e53] sm:text-xl">
+        通用報告平台
+      </Link>
+      {!isAuthSection ? (
+        <>
+          <nav aria-label="主要導覽" className="col-span-2 row-start-2 flex min-w-0 items-center justify-center gap-1 pb-2 sm:gap-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:pb-0">
+            <Link href="/" aria-current={pathname === "/" ? "page" : undefined} className={primaryLink}>
+              <House aria-hidden="true" className="h-5 w-5" /> 工作台
+            </Link>
+            {applicationLinks.length > 0 ? (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button type="button" aria-current={isApplication ? "page" : undefined} className={primaryLink}>
+                    <LayoutGrid aria-hidden="true" className="h-5 w-5" /> 應用服務
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="center" className="grid w-64 gap-1 rounded-xl border-[#d7e3f2] bg-white p-2" onCloseAutoFocus={(event) => { if (formulaOpen) event.preventDefault(); }}>
+                  {applicationLinks.map(({ href, label, Icon }) => (
+                    <PopoverClose key={href} asChild>
+                      <Link href={href} className={menuLink}>
+                        <Icon aria-hidden="true" className="h-4 w-4" /> {label}
+                      </Link>
+                    </PopoverClose>
+                  ))}
+                  {features?.chat ? (
+                    <PopoverClose asChild>
+                      <button type="button" onClick={() => setFormulaOpen(true)} className={menuLink}>
+                        <FunctionsIcon sx={{ fontSize: 16 }} /> 公式小幫手
+                      </button>
+                    </PopoverClose>
+                  ) : null}
+                </PopoverContent>
+              </Popover>
+            ) : null}
+            {features?.administrationPath ? (
+              <Link href={features.administrationPath} aria-current={isAdmin ? "page" : undefined} className={primaryLink}>
+                <Settings aria-hidden="true" className="h-5 w-5" /> 系統管理
+              </Link>
+            ) : null}
+          </nav>
+          <FormulaHelperDialog open={formulaOpen && Boolean(features?.chat)} onOpenChange={setFormulaOpen} />
+          <div className="col-start-2 row-start-1 min-w-0 justify-self-end lg:col-start-3">
+            <AccountMenu />
+          </div>
+        </>
       ) : null}
-      <LogoutButton />
-    </nav>
+    </div>
   );
 }

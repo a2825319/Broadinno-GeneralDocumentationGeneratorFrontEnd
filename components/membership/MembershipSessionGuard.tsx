@@ -18,9 +18,10 @@ export default function MembershipSessionGuard({ children }: { children: ReactNo
     let mounted = true;
 
     async function verifySession() {
+      const returnPath = `${pathname}${window.location.search}${window.location.hash}`;
       const token = getMembershipAccessToken();
       if (!token) {
-        router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+        router.replace(`/login?next=${encodeURIComponent(returnPath)}`);
         return;
       }
 
@@ -29,7 +30,7 @@ export default function MembershipSessionGuard({ children }: { children: ReactNo
         if (mounted) setIsAuthChecking(false);
       } catch {
         clearAuthTokens();
-        router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+        router.replace(`/login?next=${encodeURIComponent(returnPath)}`);
       }
     }
 

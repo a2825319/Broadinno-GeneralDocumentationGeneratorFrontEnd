@@ -34,6 +34,7 @@ export const BACKEND_API_PATHS = {
     "/api/expert-knowledge/generate-analysis",
   warehouseData: "/api/warehouse-data",
   warehouseDataApplied: "/api/warehouse-data/applied",
+  workspace: "/api/workspace",
   membershipAuth: "/api/membership/auth",
   membershipMenus: "/api/membership/menus",
   membershipRbac: "/api/membership/rbac",

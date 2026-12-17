@@ -1099,30 +1099,30 @@ export function ChatWindow(props: {
   useEffect(() => {
     setGraphNodesBySession(readChatGraphTraces());
     let ignore = false;
+    const search = new URLSearchParams(window.location.search);
+    const requestedThread = search.get("thread");
+    const financialReport = search.get("quick") === "financial-report";
+    const startNew = search.get("new") === "1" || financialReport;
     // Remove the legacy browser copy. Conversation history is DB-only now.
     window.localStorage.removeItem("aitc-chatbot-sessions-v1");
     fetchChatConversations()
       .then((storedSessions) => {
         if (ignore) return;
-        if (storedSessions.length === 0) {
-          const initialDraftSession = createEmptySession();
-          sessionsRef.current = [];
-          setSessions([]);
-          setDraftSession(initialDraftSession);
-          setActiveSessionId(initialDraftSession.id);
-          setSettings(loadChatSettingsForThread(initialDraftSession.id));
-          return;
-        }
-
         const sortedSessions = [...storedSessions].sort((a, b) =>
           b.updatedAt.localeCompare(a.updatedAt),
         );
+        const selected = startNew ? undefined : requestedThread
+          ? sortedSessions.find(({ id }) => id === requestedThread)
+          : sortedSessions[0];
+        const initialSession = selected ?? createEmptySession();
         sessionsRef.current = sortedSessions;
         setSessions(sortedSessions);
-        setDraftSession(null);
-        setActiveSessionId(sortedSessions[0].id);
-        setSettings(loadChatSettingsForThread(sortedSessions[0].id));
-        const restoredReferenceMaps = getSessionReferenceMaps(sortedSessions[0]);
+        setDraftSession(selected ? null : initialSession);
+        setActiveSessionId(initialSession.id);
+        setSettings(loadChatSettingsForThread(initialSession.id));
+        if (financialReport) setInput("請查詢【公司名稱或股票代號】在【年度或季度】的財務報表，並整理營收、獲利和資產負債重點。");
+        if (requestedThread && !startNew && !selected) toast.error("找不到這筆對話紀錄");
+        const restoredReferenceMaps = getSessionReferenceMaps(initialSession);
         setDataSourcesForMessages(restoredReferenceMaps.dataSourcesForMessages);
         setExpertKnowledgeForMessages(
           restoredReferenceMaps.expertKnowledgeForMessages,
