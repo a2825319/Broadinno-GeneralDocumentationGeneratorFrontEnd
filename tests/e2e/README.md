@@ -8,7 +8,7 @@
 - `authentication`：登入、忘記密碼、重設密碼與 Email 驗證。
 - `ai-assistant`：Chatbot、外部知識與負面新聞。
 - `expert-knowledge`：專家知識庫查詢、新增、編輯與刪除。
-- `report-generator`：報告產生及歷史報告。
+- `report-generator`：報告產生流程。
 - `membership`：會員管理後台；依 dashboard、使用者、角色、權限、組織、通知及 Audit Log 再分類。
 - `developer-tools`：目前 `agents`、`ai_sdk`、`langgraph`、`retrieval` 等開發／實驗頁面。
 - `fixtures`：登入狀態、測試資料等共用 fixture。

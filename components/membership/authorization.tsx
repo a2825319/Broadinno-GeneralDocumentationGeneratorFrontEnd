@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { PageLoadingSkeleton } from "@/components/ui/skeleton";
 import { useMembershipPermissions } from "@/hooks/useMembershipPermissions";
 
 export function MembershipAccessDenied({
@@ -38,7 +39,7 @@ export function MembershipRouteGuard({
   children: ReactNode;
 }) {
   const { hasPermission, isLoading } = useMembershipPermissions();
-  if (isLoading) return null;
+  if (isLoading) return <PageLoadingSkeleton />;
   if (!hasPermission(permission)) return <MembershipAccessDenied />;
   return <>{children}</>;
 }

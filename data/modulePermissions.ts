@@ -25,5 +25,4 @@ export const MODULE_PERMISSIONS = {
   creditAiWarehouseDataEdit: "credit-ai.warehouse-data.edit",
   creditAiWarehouseDataDelete: "credit-ai.warehouse-data.delete",
   reportGeneratorCreate: "report-generator.create",
-  reportGeneratorHistory: "report-generator.history",
 } as const;

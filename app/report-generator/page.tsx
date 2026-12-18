@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as 
 import { ChevronLeft, ChevronRight, Download, Eye, FileText, GitBranch, History, Loader2, MessageSquarePlus, PanelRight, Send, Sparkles, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import { MembershipRouteGuard } from "@/components/membership/authorization";
 import MembershipSessionGuard from "@/components/membership/MembershipSessionGuard";
 import { OUTLINE_CHANGE_COLORS, type OutlineViewMode } from "@/components/report-generator/OutlineChangeText";
@@ -355,8 +356,13 @@ function ReportGeneratorContent() {
           <Button type="button" variant="outline" size="sm" className="hidden lg:inline-flex" onClick={() => setHistoryOpen(false)} aria-label="收合歷史對話"><ChevronLeft className="h-4 w-4" />收合</Button>
         </div>
         {error ? <div role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700 lg:hidden">{error}</div> : null}
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-          {threadsLoading ? <p className="p-2 text-sm text-muted-foreground">載入對話中…</p> : null}
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3" aria-busy={threadsLoading}>
+          {threadsLoading ? [0, 1, 2].map((row) => (
+            <div key={row} aria-hidden="true" className="space-y-2 rounded-lg border border-border bg-background/60 px-3 py-3">
+              <Skeleton className="h-4 w-3/4 dark:bg-slate-700" />
+              <Skeleton className="h-3 w-2/5 dark:bg-slate-700" />
+            </div>
+          )) : null}
           {!threadsLoading && threads.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">目前尚無歷史紀錄</p> : null}
           {threads.map((thread) => (
             <div key={thread.id} className={"flex items-start gap-1 rounded-lg border p-1 transition-colors " + (thread.id === activeThreadId ? "border-primary bg-background" : "border-transparent bg-background/60 hover:border-border")}>
@@ -375,7 +381,12 @@ function ReportGeneratorContent() {
           <div className="flex min-w-0 items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <Button type="button" variant="outline" size={compactToolbar ? "icon" : "sm"} className={"hidden lg:inline-flex " + (historyOpen ? ACTIVE_PANEL_BUTTON_CLASS : "")} onClick={() => setHistoryOpen((open) => !open)} aria-label={historyOpen ? "收合歷史對話" : "展開歷史對話"} aria-controls="report-history-panel" aria-expanded={historyOpen} title={historyOpen ? "收合歷史對話" : "展開歷史對話"}><History className="h-4 w-4" />{compactToolbar ? null : "歷史對話"}</Button>
-              <div className="min-w-0"><h1 className="flex min-w-0 items-center gap-2 text-base font-semibold"><FileText className="h-5 w-5 shrink-0" /><span className="min-w-0 truncate">通用文件產生器</span></h1><p className="mt-1 max-w-[12rem] truncate text-xs text-muted-foreground">{activeThread?.title ?? "新對話"}</p></div>
+              <div className="min-w-0">
+                <h1 className="flex min-w-0 items-center gap-2 text-base font-semibold"><FileText className="h-5 w-5 shrink-0" /><span className="min-w-0 truncate">通用文件產生器</span></h1>
+                {threadsLoading
+                  ? <Skeleton className="mt-1 h-4 w-20 max-w-full dark:bg-slate-700" />
+                  : <p className="mt-1 max-w-[12rem] truncate text-xs text-muted-foreground">{activeThread?.title ?? "新對話"}</p>}
+              </div>
             </div>
             <div className="flex shrink-0 items-center justify-end gap-2">
               <Button type="button" variant="outline" size={compactToolbar ? "icon" : "sm"} className={"lg:hidden " + (mobilePanel === "history" ? ACTIVE_PANEL_BUTTON_CLASS : "")} onClick={() => setMobilePanel("history")} aria-label="歷史紀錄" aria-controls="report-history-panel" aria-expanded={mobilePanel === "history"} title="歷史紀錄"><History className="h-4 w-4" />{compactToolbar ? null : "歷史紀錄"}</Button>
@@ -388,19 +399,36 @@ function ReportGeneratorContent() {
 
         {error ? <div role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">{error}</div> : null}
         {status ? <div role="status" className="border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-800">{status}</div> : null}
+        {threadsLoading ? <p role="status" className="sr-only">正在載入報告對話</p> : null}
 
         <section className="flex min-h-0 flex-1 flex-col" aria-label="報告對話視窗">
 
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-6" aria-live="polite">
-              {messages.length === 0 ? (
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-6" aria-live="polite" aria-busy={threadsLoading}>
+              {threadsLoading ? (
+                <div aria-hidden="true" className="mx-auto w-full max-w-[1050px] space-y-5">
+                  <Skeleton className="ml-auto h-10 w-2/5 rounded-2xl dark:bg-slate-700" />
+                  <div className="flex gap-3">
+                    <Skeleton className="h-9 w-9 shrink-0 rounded-full dark:bg-slate-700" />
+                    <div className="w-2/3 space-y-3 rounded-2xl border border-border p-4">
+                      <Skeleton className="h-3 w-full dark:bg-slate-700" />
+                      <Skeleton className="h-3 w-5/6 dark:bg-slate-700" />
+                      <Skeleton className="h-3 w-1/2 dark:bg-slate-700" />
+                    </div>
+                  </div>
+                </div>
+              ) : messages.length === 0 ? (
                 <div className="mx-auto flex w-full max-w-[880px] flex-col items-center gap-4 py-8 text-center">
                   <div className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-secondary"><FileText className="h-6 w-6" /></div>
                   <div><h2 className="text-lg font-semibold">開始規劃文件</h2><p className="mt-2 text-sm text-muted-foreground">描述想做的文件或直接提問。我會參考文件種類與對話內容，回答問題、追問需求，或整理可修改的大綱。</p></div>
                   <div className="mt-3 w-full"><p className="mb-3 text-sm font-medium text-muted-foreground">範例需求</p>
-                    {quickStartsLoading ? <span className="text-xs text-muted-foreground">載入快捷問題中…</span> : null}
-                    <div className="flex flex-wrap justify-center gap-2">{quickStarts.map((item) => (
-                      <Button key={item.id} type="button" variant="outline" onClick={() => void sendMessage(item.prompt)} disabled={drafting || downloading || threadsLoading} className="h-auto max-w-[280px] whitespace-normal rounded-full px-4 py-3 text-left text-xs leading-5">{item.label}：{item.prompt}</Button>
-                    ))}</div>
+                    {quickStartsLoading ? <p role="status" className="sr-only">正在載入快捷問題</p> : null}
+                    <div className="flex flex-wrap justify-center gap-2" aria-busy={quickStartsLoading}>
+                      {quickStartsLoading
+                        ? [0, 1, 2].map((item) => <Skeleton key={item} className="h-11 w-36 rounded-full dark:bg-slate-700 sm:w-44" />)
+                        : quickStarts.map((item) => (
+                          <Button key={item.id} type="button" variant="outline" onClick={() => void sendMessage(item.prompt)} disabled={drafting || downloading || threadsLoading} className="h-auto max-w-[280px] whitespace-normal rounded-full px-4 py-3 text-left text-xs leading-5">{item.label}：{item.prompt}</Button>
+                        ))}
+                    </div>
                   </div>
                 </div>
               ) : null}
@@ -485,7 +513,7 @@ function ReportGeneratorContent() {
         {error ? <div role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700 lg:hidden">{error}</div> : null}
         {status ? <div role="status" className="border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-800 lg:hidden">{status}</div> : null}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-            <section className="rounded-lg border border-border bg-background p-4">
+            <section className="rounded-lg border border-border bg-background p-4" aria-busy={threadsLoading}>
               <div className="flex items-center gap-2"><Sparkles className="h-5 w-5" /><h2 className="font-semibold">大綱預覽</h2>{pendingMessage ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" /> : null}</div>
               <p className="mt-1 text-xs text-muted-foreground">先確認文件用途，再整理成一份可修改的大綱。</p>
               <div role="group" aria-label="大綱預覽顯示方式" className="mt-2 grid w-full min-w-0 grid-cols-3 gap-1.5">
@@ -511,7 +539,15 @@ function ReportGeneratorContent() {
               {outlineViewMode === "changes" ? <p className="mt-2 text-xs text-muted-foreground">顯示最新版大綱；新增文字標綠，其餘文字維持灰色。</p> : null}
               {activeThread?.pendingClarification ? <div className="mt-4 rounded-lg border p-3 text-sm" style={{ ...OUTLINE_CHANGE_COLORS.modified, borderColor: OUTLINE_CHANGE_COLORS.modified.color }}><p className="font-medium">需要確認：{activeThread.pendingClarification.missingDecision}</p><p className="mt-1">{activeThread.pendingClarification.question}</p></div> : null}
               {(purposeOutline || generalOutline) && generalSourceMode === "default_json" ? <p className="mt-2 text-xs text-muted-foreground">下載時會先比對測試資料與大綱；相符才引用 JSON，否則由 AI 依大綱撰寫。</p> : null}
-              <OutlinePreview purposeOutline={purposeOutline} generalOutline={generalOutline} previousPurposeOutline={previousPurposeOutline} previousGeneralOutline={previousGeneralOutline} compare={compareOutline} mode={outlineViewMode} />
+              {threadsLoading ? (
+                <div aria-hidden="true" className="mt-4 space-y-3 rounded-lg border border-border p-4">
+                  <Skeleton className="h-4 w-3/4 dark:bg-slate-700" />
+                  <Skeleton className="ml-3 h-3 w-2/3 dark:bg-slate-700" />
+                  <Skeleton className="ml-3 h-3 w-1/2 dark:bg-slate-700" />
+                </div>
+              ) : (
+                <OutlinePreview purposeOutline={purposeOutline} generalOutline={generalOutline} previousPurposeOutline={previousPurposeOutline} previousGeneralOutline={previousGeneralOutline} compare={compareOutline} mode={outlineViewMode} />
+              )}
             </section>
 
             <section className="rounded-lg border border-border bg-background p-4">

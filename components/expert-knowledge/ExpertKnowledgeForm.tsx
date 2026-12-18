@@ -43,6 +43,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { PageLoadingSkeleton } from "@/components/ui/skeleton";
 import {
   INDUSTRY_OPTIONS,
   COMPANY_OPTIONS,
@@ -487,7 +488,7 @@ export function ExpertKnowledgeForm(props: { entryId?: string; readOnly?: boolea
   }
 
   if (!isReady) {
-    return null;
+    return <PageLoadingSkeleton />;
   }
 
   return (

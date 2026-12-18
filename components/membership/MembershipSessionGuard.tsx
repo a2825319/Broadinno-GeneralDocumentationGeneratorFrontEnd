@@ -3,13 +3,20 @@
 import { ReactNode, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
+import { PageLoadingSkeleton } from "@/components/ui/skeleton";
 import {
   clearAuthTokens,
   fetchCurrentMembershipUser,
   getMembershipAccessToken,
 } from "@/services/api/membershipAuthApi";
 
-export default function MembershipSessionGuard({ children }: { children: ReactNode }) {
+export default function MembershipSessionGuard({
+  children,
+  fallback = <PageLoadingSkeleton />,
+}: {
+  children: ReactNode;
+  fallback?: ReactNode;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const [isAuthChecking, setIsAuthChecking] = useState(true);
@@ -40,7 +47,5 @@ export default function MembershipSessionGuard({ children }: { children: ReactNo
     };
   }, [pathname, router]);
 
-  if (isAuthChecking) return null;
-
-  return <>{children}</>;
+  return <>{isAuthChecking ? fallback : children}</>;
 }

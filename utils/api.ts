@@ -25,7 +25,6 @@ export const BACKEND_API_PATHS = {
   chatStructuredOutput: "/api/chat/structured-output",
   reportGeneratorThreads: "/api/report-generator/threads",
   reportGeneratorQuickStarts: "/api/report-generator/quick-starts",
-  reportGeneratorHistory: "/api/report-generator/history",
   retrievalIngest: "/api/retrieval/ingest",
   expertKnowledge: "/api/expert-knowledge",
   expertKnowledgeApplied: "/api/expert-knowledge/applied",

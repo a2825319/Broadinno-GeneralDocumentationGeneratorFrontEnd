@@ -11,7 +11,6 @@ export type Workspace = {
   features: {
     chat: boolean;
     reports: boolean;
-    reportHistory: boolean;
     administrationPath: string | null;
     expertKnowledge: boolean;
     warehouse: boolean;

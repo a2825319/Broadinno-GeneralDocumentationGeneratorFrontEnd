@@ -22,6 +22,7 @@ import {
 import { useMembershipMenus } from "@/hooks/useMembershipMenus";
 import { type MembershipMenu } from "@/services/api/membershipMenuApi";
 import MembershipSessionGuard from "@/components/membership/MembershipSessionGuard";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/utils/cn";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -215,9 +216,17 @@ export default function MembershipAdminLayout({ children }: { children: ReactNod
               {isCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </button>
           </div>
-          <nav className={cn("min-h-0 flex-1 overflow-y-auto", isCollapsed ? "p-2" : "p-3")}>
+          {isLoading ? <p role="status" className="sr-only">正在載入管理選單</p> : null}
+          <nav aria-label="管理後台導覽" aria-busy={isLoading} className={cn("min-h-0 flex-1 overflow-y-auto", isCollapsed ? "p-2" : "p-3")}>
             {isLoading ? (
-              <div className={cn("py-2 text-sm text-slate-500", isCollapsed ? "text-center" : "px-3")} title="載入選單中">{isCollapsed ? "…" : "載入選單中"}</div>
+              <div aria-hidden="true" className="grid gap-1">
+                {[0, 1, 2, 3, 4].map((row) => (
+                  <div key={row} className={cn("flex h-10 items-center gap-3 rounded-lg bg-slate-50 px-3", isCollapsed && "justify-center px-0")}>
+                    <Skeleton className="h-5 w-5 shrink-0" />
+                    {isCollapsed ? null : <Skeleton className="h-3 w-2/3" />}
+                  </div>
+                ))}
+              </div>
             ) : menus.length > 0 ? (
               <div className="grid gap-1">
                 {menus.map((menu) => (

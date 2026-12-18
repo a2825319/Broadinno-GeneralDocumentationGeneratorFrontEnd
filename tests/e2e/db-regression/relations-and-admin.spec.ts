@@ -307,7 +307,7 @@ test("TC-DB-ADMIN-001 Audit 保留設定更新後重整仍存在，結束時還�
 test("TC-DB-READ-001 Dashboard、通知 Outbox 與報告歷史查詢契約可正常反序列化", async ({
   page,
 }) => {
-  // 階段一：取得管理員授權，供三組唯讀管理 API 與頁面驗證使用。
+  // 階段一：取得管理員授權，供唯讀 API 與管理頁面驗證使用。
   const { accessToken } = await loginAsAdmin(page);
 
   // 階段二：查詢 Dashboard，驗證統計欄位為有限數值且 Audit Log 為陣列。
@@ -359,12 +359,9 @@ test("TC-DB-READ-001 Dashboard、通知 Outbox 與報告歷史查詢契約可正
   expect(reports.reports!.length).toBeLessThanOrEqual(5);
   expect(Number.isFinite(reports.total)).toBe(true);
 
-  // 階段五：依序開啟三個管理頁面，驗證對應 UI 可載入且沒有報告載入錯誤。
+  // 階段五：開啟管理總覽與通知管理頁面，驗證對應 UI 可載入。
   await page.goto("/membership/dashboard");
   await expect(page.getByRole("heading", { name: "會員權限管理總覽" })).toBeVisible();
   await page.goto("/membership/notifications");
   await expect(page.getByText("通知", { exact: false }).first()).toBeVisible();
-  await page.goto("/report-generator/history");
-  await expect(page.getByRole("heading", { name: "歷史報告" })).toBeVisible();
-  await expect(page.getByText("歷史報告載入失敗")).toHaveCount(0);
 });

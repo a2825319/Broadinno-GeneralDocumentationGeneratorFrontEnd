@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 
 import { ExpertKnowledgeForm } from "@/components/expert-knowledge/ExpertKnowledgeForm";
 import { MembershipRouteGuard } from "@/components/membership/authorization";
+import { PageLoadingSkeleton } from "@/components/ui/skeleton";
 import { MODULE_PERMISSIONS } from "@/data/modulePermissions";
 
 function ExpertKnowledgeEdit() {
@@ -12,14 +13,14 @@ function ExpertKnowledgeEdit() {
 
   return (
     <MembershipRouteGuard permission={MODULE_PERMISSIONS.creditAiExpertKnowledgeEdit}>
-      <ExpertKnowledgeForm entryId={entryId} />
+      <ExpertKnowledgeForm key={entryId} entryId={entryId} />
     </MembershipRouteGuard>
   );
 }
 
 export default function EditExpertKnowledgePage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageLoadingSkeleton />}>
       <ExpertKnowledgeEdit />
     </Suspense>
   );

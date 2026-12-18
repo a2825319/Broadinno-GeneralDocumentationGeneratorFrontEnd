@@ -13,7 +13,6 @@ import {
   Database,
   Files,
   FileText,
-  History,
   House,
   LayoutGrid,
   Library,
@@ -33,6 +32,7 @@ import {
 } from "@/data/metricFormula";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { Skeleton } from "./ui/skeleton";
 
 function FormulaHelperDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [selectedCategory, setSelectedCategory] =
@@ -157,11 +157,23 @@ function FormulaHelperDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 const focusOutline = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4d8ddd]";
 const menuSurface = "max-h-[var(--radix-popover-content-available-height)] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border-[#d7e4f2] bg-white p-2 text-[#183450] shadow-[0_14px_40px_rgba(16,46,83,0.14)] motion-reduce:animate-none";
 const avatar = "grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#123b69] text-xs font-bold text-white ring-1 ring-[#c3d7ef]";
+const accountPill = "flex min-h-[44px] max-w-full items-center gap-2.5 rounded-full border border-[#dee8f4] bg-white px-1.5 pr-2.5 sm:pr-3";
 
 function AccountMenu() {
   const router = useRouter();
-  const { user, data } = useWorkspace();
-  if (!user) return null;
+  const { user, data, isLoading } = useWorkspace();
+  if (!user) {
+    return isLoading ? (
+      <div aria-hidden="true" className={accountPill}>
+        <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+        <div className="hidden space-y-1 sm:block">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-2.5 w-12" />
+        </div>
+        <Skeleton className="h-2 w-3.5" />
+      </div>
+    ) : null;
+  }
 
   const displayName = user.displayName || user.username;
   const initials = Array.from(displayName.trim()).slice(0, 2).join("").toUpperCase();
@@ -186,7 +198,8 @@ function AccountMenu() {
           type="button"
           aria-label={`目前登入帳號：${displayName}`}
           className={cn(
-            "group flex min-h-[44px] max-w-full items-center gap-2.5 rounded-full border border-[#dee8f4] bg-white px-1.5 pr-2.5 text-left transition-colors hover:border-[#c7daf0] hover:bg-[#f4f8fd] data-[state=open]:border-[#c7daf0] data-[state=open]:bg-[#f4f8fd] sm:pr-3",
+            accountPill,
+            "group text-left transition-colors hover:border-[#c7daf0] hover:bg-[#f4f8fd] data-[state=open]:border-[#c7daf0] data-[state=open]:bg-[#f4f8fd]",
             focusOutline,
           )}
         >
@@ -195,7 +208,9 @@ function AccountMenu() {
           </span>
           <span className="hidden min-w-0 max-w-[9rem] sm:block">
             <span className="block truncate text-sm font-semibold leading-tight text-[#102e53]">{displayName}</span>
-            {roles ? <span title={roles} className="block truncate text-xs leading-tight text-[#4a6380]">{roles}</span> : null}
+            {isLoading && !data
+              ? <Skeleton className="mt-1 h-2.5 w-12" />
+              : roles && <span title={roles} className="block truncate text-xs leading-tight text-[#4a6380]">{roles}</span>}
           </span>
           <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#4a6380] transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
         </button>
@@ -241,9 +256,10 @@ const menuIcon = "grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#eff5f
 
 export function Navbar() {
   const pathname = usePathname();
-  const { data } = useWorkspace();
+  const { data, isLoading } = useWorkspace();
   const [formulaOpen, setFormulaOpen] = useState(false);
   const features = data?.features;
+  const showSkeleton = isLoading && !data;
   const isAuthSection = /^\/(login|forgot-password|reset-password|verify-email)(\/|$)/.test(pathname);
   const isAdmin = pathname.startsWith("/membership");
   const isApplication = ["/chatbot", "/negative-news", "/expert-knowledge", "/external-knowledge", "/report-generator"]
@@ -251,7 +267,6 @@ export function Navbar() {
   const applicationLinks = [
     { visible: features?.chat, href: "/chatbot", label: "授信 AI 助理", Icon: Bot },
     { visible: features?.reports, href: "/report-generator", label: "跨領域報告產生器", Icon: FileText },
-    { visible: features?.reportHistory, href: "/report-generator/history", label: "舊版徵審歷史", Icon: History },
     { visible: features?.expertKnowledge, href: "/expert-knowledge", label: "專家知識庫", Icon: Library },
     { visible: features?.warehouse, href: "/external-knowledge", label: "資料倉儲", Icon: Database },
   ];
@@ -272,10 +287,16 @@ export function Navbar() {
       </Link>
       {!isAuthSection ? (
         <>
-          <nav aria-label="主要導覽" className="col-span-2 row-start-2 mb-2 flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 justify-self-center rounded-full border border-[#e1eaf5] bg-[#f3f7fc] p-1 sm:gap-1 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mb-0">
+          <nav aria-label="主要導覽" aria-busy={showSkeleton} className="col-span-2 row-start-2 mb-2 flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 justify-self-center rounded-full border border-[#e1eaf5] bg-[#f3f7fc] p-1 sm:gap-1 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mb-0">
             <Link href="/" aria-current={pathname === "/" ? "page" : undefined} className={primaryLink}>
               <House aria-hidden="true" className="h-4 w-4 shrink-0" /> 工作台
             </Link>
+            {showSkeleton ? [0, 1].map((tab) => (
+              <span key={tab} aria-hidden="true" className="flex min-h-[44px] items-center gap-1 px-1.5 sm:gap-2 sm:px-4">
+                <Skeleton className="h-4 w-4 rounded" />
+                <Skeleton className="h-3 w-[3.5rem] rounded-full" />
+              </span>
+            )) : null}
             {visibleApplications.length > 0 ? (
               <Popover>
                 <PopoverTrigger asChild>

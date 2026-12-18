@@ -16,6 +16,7 @@ import {
 import { WidgetPermission } from "@/components/membership/authorization";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   type AdminDashboard,
   fetchMembershipAdminDashboard,
@@ -86,6 +87,7 @@ export default function MembershipDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [isResetting, setIsResetting] = useState(false);
   const [resetConfirmationOpen, setResetConfirmationOpen] = useState(false);
+  const showSkeleton = isLoading && !dashboard;
 
   async function loadDashboard() {
     setIsLoading(true);
@@ -178,19 +180,20 @@ export default function MembershipDashboard() {
           </WidgetPermission>
         </section>
 
-        <section className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {isLoading ? <p role="status" className="sr-only">正在載入管理總覽</p> : null}
+        <section className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-busy={isLoading}>
           {metrics.map((metric) => (
             <div key={metric.label} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
               <div className="text-xs font-medium text-slate-500">{metric.label}</div>
               <div className="mt-2 text-2xl font-semibold text-slate-950">
-                {isLoading ? "-" : metricValue(metric.value)}
+                {showSkeleton ? <Skeleton className="h-8 w-16" /> : dashboard ? metricValue(metric.value) : "—"}
               </div>
             </div>
           ))}
         </section>
 
         {error ? (
-          <div className="mb-5 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div role="alert" className="mb-5 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {error}
           </div>
         ) : null}
@@ -201,7 +204,7 @@ export default function MembershipDashboard() {
           </div>
         ) : null}
 
-        <section className="mb-6 rounded-lg border border-slate-200 bg-white shadow-sm">
+        <section className="mb-6 rounded-lg border border-slate-200 bg-white shadow-sm" aria-busy={isLoading}>
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
             <h2 className="text-sm font-semibold text-slate-950">近期 Audit Log</h2>
             <Link href="/membership/audit" className="text-sm font-medium text-indigo-700 hover:text-indigo-900">
@@ -231,10 +234,17 @@ export default function MembershipDashboard() {
                     <td className="px-4 py-3 text-slate-600">{log.outcome}</td>
                   </tr>
                 ))}
-                {!isLoading && (dashboard?.recentAuditLogs ?? []).length === 0 ? (
+                {showSkeleton ? [0, 1, 2].map((row) => (
+                  <tr key={row} aria-hidden="true">
+                    <td className="px-4 py-3"><Skeleton className="h-4 w-20" /></td>
+                    <td className="px-4 py-3"><Skeleton className="h-4 w-16" /></td>
+                    <td className="px-4 py-3"><Skeleton className="h-4 w-14" /></td>
+                    <td className="px-4 py-3"><Skeleton className="h-4 w-12" /></td>
+                  </tr>
+                )) : (dashboard?.recentAuditLogs ?? []).length === 0 ? (
                   <tr>
                     <td className="px-4 py-5 text-slate-500" colSpan={4}>
-                      目前沒有 Audit Log。
+                      {dashboard ? "目前沒有 Audit Log。" : "目前無法取得 Audit Log。"}
                     </td>
                   </tr>
                 ) : null}
