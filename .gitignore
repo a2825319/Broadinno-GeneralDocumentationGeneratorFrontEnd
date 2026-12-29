@@ -1,6 +1,7 @@
 node_modules/
 .next/
 out/
+/output/
 .env
 .env.*
 !.env.example
@@ -9,4 +10,5 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 playwright-report/
+/playwright/.auth/
 test-results/
