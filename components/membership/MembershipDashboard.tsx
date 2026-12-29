@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 
+import ReportUsagePanel from "@/components/membership/ReportUsagePanel";
 import { WidgetPermission } from "@/components/membership/authorization";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -203,6 +204,8 @@ export default function MembershipDashboard() {
             {resetMessage}
           </div>
         ) : null}
+
+        {dashboard && <ReportUsagePanel preview />}
 
         <section className="mb-6 rounded-lg border border-slate-200 bg-white shadow-sm" aria-busy={isLoading}>
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">

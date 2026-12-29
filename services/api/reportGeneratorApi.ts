@@ -6,9 +6,40 @@ import type {
 } from "@/types/reportGenerator";
 import { BACKEND_API_PATHS, fetchBackendApi } from "@/utils/api";
 
+export type ReportPlan = "FREE" | "PAID";
+export type ReportLimits = { messages: number; reports: number };
+export type ReportPlans = { plans: Record<ReportPlan, ReportLimits> };
+export type ReportUsage = ReportPlans & {
+  plan: ReportPlan;
+  remaining: ReportLimits;
+  resetsAt: string;
+  upgradeRequestedAt: string | null;
+  upgradeDeclinedAt: string | null;
+};
+
+export async function fetchReportPlans(): Promise<ReportPlans> {
+  return readJsonResponse<ReportPlans>(
+    await fetchBackendApi("/api/report-generator/plans", { cache: "no-store" }),
+    "無法讀取會員方案，請稍後重試。",
+  );
+}
+
+export async function fetchReportUsage(): Promise<ReportUsage> {
+  const response = await fetchBackendApi("/api/report-generator/usage", { cache: "no-store" });
+  if (response.status === 401) throw new Error("登入已逾時，請重新登入。");
+  return readJsonResponse<ReportUsage>(response, "無法讀取今日額度，請稍後重試。");
+}
+
+export async function requestReportUpgrade() {
+  return readJsonResponse<{ upgradeRequestedAt: string }>(
+    await fetchBackendApi("/api/report-generator/upgrade-request", { method: "POST" }),
+    "升級申請送出失敗，請稍後重試。",
+  );
+}
+
 type ErrorPayload = {
   detail?: string | { msg?: string }[];
-  error?: string;
+  error?: string | { message?: string };
 };
 
 export class ReportDocumentGenerationError extends Error {
@@ -34,7 +65,7 @@ function getErrorMessage(payload: ErrorPayload | null, fallback: string) {
   if (Array.isArray(detail)) {
     return detail.map((item) => item.msg ?? "資料格式不正確").join("；");
   }
-  return payload?.error ?? fallback;
+  return typeof payload?.error === "string" ? payload.error : payload?.error?.message ?? fallback;
 }
 
 function getFilenameFromContentDisposition(contentDisposition: string | null) {
@@ -122,6 +153,7 @@ export async function generateReportThreadDocumentWithProgress(
   );
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as ErrorPayload | null;
+    if (response.status === 429) throw new Error(getErrorMessage(payload, "今日報告額度已用完。"));
     throw new ReportDocumentGenerationError(
       getErrorMessage(payload, "報告產生請求失敗"), ["load_thread"], "load_thread",
     );

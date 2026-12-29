@@ -136,16 +136,12 @@ test.describe("登入與帳號操作會產生 Audit Log", () => {
   });
 
   test("TC-AUDIT-AUTH-005 WEB 使用無效 token 驗證 Email 後產生失敗 Log", async ({ page }) => {
-    // 階段一：在 Email 驗證頁輸入唯一的無效 token。
     const startedAt = Date.now();
-    await page.goto("/verify-email");
-    await page.locator("#email-verification-token-input").fill(`invalid-verify-token-${startedAt}`);
-
-    // 階段二：驗證 Email verify API 拒絕無效 token。
+    const token = String(startedAt).padStart(64, "x");
     const responsePromise = page.waitForResponse(
       (response) => isPostResponse(response, "/api/membership/auth/email-verification/verify"),
     );
-    await page.locator("#email-verification-submit-button").click();
+    await page.goto(`/verify-email#token=${token}`);
     expect((await responsePromise).ok()).toBe(false);
 
     // 階段三：驗證 Audit Log 記錄 VERIFY 階段與 INVALID_TOKEN 原因。

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import Link from "next/link";
+import { useReportUsage, planLabels } from "@/hooks/useReportUsage";
 import { ChevronLeft, ChevronRight, Download, Eye, FileText, GitBranch, History, Loader2, MessageSquarePlus, PanelRight, Send, Sparkles, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -26,13 +28,18 @@ const INACTIVE_OUTLINE_MODE_CLASS = "border-[#86EFAC] bg-white text-[#15803D] sh
 
 export default function ReportGeneratorPage() {
   return (
-    <MembershipRouteGuard permission={MODULE_PERMISSIONS.reportGeneratorCreate}>
-      <MembershipSessionGuard><ReportGeneratorContent /></MembershipSessionGuard>
-    </MembershipRouteGuard>
+    <MembershipSessionGuard>
+      <MembershipRouteGuard permission={MODULE_PERMISSIONS.reportGeneratorCreate}>
+        <ReportGeneratorContent />
+      </MembershipRouteGuard>
+    </MembershipSessionGuard>
   );
 }
 
 function ReportGeneratorContent() {
+  const { usage, refresh, usageError } = useReportUsage();
+  const messagesExhausted = usage?.remaining.messages === 0;
+  const reportsExhausted = usage?.remaining.reports === 0;
   const [threads, setThreads] = useState<ReportConversationThread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState("");
   const [threadsLoading, setThreadsLoading] = useState(true);
@@ -73,7 +80,7 @@ function ReportGeneratorContent() {
   const compareOutline = Boolean(outlineRevision && (purposeOutline || generalOutline));
   const previousPurposeOutline = outlineRevision?.previousPurposeOutline ?? null;
   const previousGeneralOutline = outlineRevision?.previousGeneralOutline ?? null;
-  const canDownload = messages.some((message) => message.role === "user");
+  const canDownload = !reportsExhausted && messages.some((message) => message.role === "user");
   const latestGraphNodes = activeThread?.outlineGraphNodes ?? [];
   const latestDocxGraphNodes = activeThread?.docxGraphNodes ?? [];
   const failedDocxGraphNode = activeThread?.docxGraphFailedNode ?? null;
@@ -210,7 +217,7 @@ function ReportGeneratorContent() {
 
   async function sendMessage(quickPrompt?: string) {
     const content = (quickPrompt ?? input).trim();
-    if (!content || !activeThreadId || threadsLoading || drafting || downloading) return;
+    if (messagesExhausted || !content || !activeThreadId || threadsLoading || drafting || downloading) return;
     setDrafting(true);
     setPendingMessage(content);
     setError("");
@@ -231,6 +238,7 @@ function ReportGeneratorContent() {
     } finally {
       setPendingMessage("");
       setDrafting(false);
+      void refresh();
     }
   }
 
@@ -310,6 +318,7 @@ function ReportGeneratorContent() {
         downloadProgressTimerRef.current = null;
       }
       setDownloading(false);
+      void refresh();
     }
   }
 
@@ -426,7 +435,7 @@ function ReportGeneratorContent() {
                       {quickStartsLoading
                         ? [0, 1, 2].map((item) => <Skeleton key={item} className="h-11 w-36 rounded-full dark:bg-slate-700 sm:w-44" />)
                         : quickStarts.map((item) => (
-                          <Button key={item.id} type="button" variant="outline" onClick={() => void sendMessage(item.prompt)} disabled={drafting || downloading || threadsLoading} className="h-auto max-w-[280px] whitespace-normal rounded-full px-4 py-3 text-left text-xs leading-5">{item.label}：{item.prompt}</Button>
+                          <Button key={item.id} type="button" variant="outline" onClick={() => void sendMessage(item.prompt)} disabled={messagesExhausted || drafting || downloading || threadsLoading} className="h-auto max-w-[280px] whitespace-normal rounded-full px-4 py-3 text-left text-xs leading-5">{item.label}：{item.prompt}</Button>
                         ))}
                     </div>
                   </div>
@@ -450,6 +459,15 @@ function ReportGeneratorContent() {
             </div>
 
             <div className="border-t border-border bg-background px-4 py-4">
+              <div className="mx-auto mb-2 flex max-w-[1050px] flex-wrap items-center justify-between gap-1 text-xs text-slate-600" role="status">
+                {usageError ? <button type="button" className="text-rose-700 underline" onClick={() => void refresh()}>{usageError} 重試</button> : usage ? (
+                  <span className={messagesExhausted || reportsExhausted ? "font-semibold text-amber-800" : ""}>
+                    {planLabels[usage.plan]} · 今日剩餘對話 {usage.remaining.messages.toLocaleString()} 次、報告 {usage.remaining.reports.toLocaleString()} 次
+                    {messagesExhausted && "（對話已用完，午夜重設）"}
+                  </span>
+                ) : "讀取今日額度中…"}
+                <Link className="font-semibold text-blue-700 hover:underline" href="/pricing">查看方案</Link>
+              </div>
               <div className="mx-auto w-full max-w-[1050px] rounded-lg border border-input bg-secondary p-2">
               <label htmlFor="report-message" className="sr-only">輸入文件需求、問題或補充資料</label>
               <textarea
@@ -465,7 +483,7 @@ function ReportGeneratorContent() {
               />
               <div className="flex items-center justify-between gap-3 px-2 pb-1">
                 <span className="text-xs text-muted-foreground">Enter 傳送 · Shift + Enter 換行</span>
-                <Button type="button" onClick={() => void sendMessage()} disabled={!input.trim() || drafting || downloading || threadsLoading} size="sm">
+                <Button type="button" onClick={() => void sendMessage()} disabled={messagesExhausted || !input.trim() || drafting || downloading || threadsLoading} size="sm">
                   {drafting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}傳送
                 </Button>
               </div>
@@ -582,6 +600,11 @@ function ReportGeneratorContent() {
               </div>
             </div>
           ) : null}
+          {usage && <div className="mb-2 text-center text-xs text-slate-600">
+            {reportsExhausted
+              ? <Link href="/pricing" className="font-semibold text-amber-800 underline">今日報告已用完，午夜重設 · 查看方案</Link>
+              : `每次成功產生扣 1 次，今日還可產生 ${usage.remaining.reports.toLocaleString()} 次`}
+          </div>}
           <Button type="button" onClick={() => void downloadReport()} disabled={!canDownload || drafting || downloading} className="h-auto w-full py-3">
             {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{downloading ? "DOCX 產生中…" : "下載目前版本 DOCX"}
           </Button>

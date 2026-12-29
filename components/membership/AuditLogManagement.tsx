@@ -28,11 +28,12 @@ const AUDIT_ACTION_GROUPS: Array<{ module: string; options: AuditActionOption[] 
   {
     module: "登入與帳號",
     options: [
+      { id: "register", label: "會員註冊", actions: ["auth.register"] },
       { id: "login-success", label: "登入成功", actions: ["auth.login.success"] },
       { id: "login-failed", label: "登入失敗", actions: ["auth.login.failed"] },
       { id: "forgot-password", label: "忘記密碼", actions: ["auth.password.forgot"] },
       { id: "reset-password", label: "重設密碼", actions: ["auth.password.reset"] },
-      { id: "email-verification", label: "Email 驗證", actions: ["auth.email_verification.request", "auth.email_verification.verify"] },
+      { id: "email-verification", label: "Email 驗證", actions: ["auth.email_verification.request", "auth.email_verification.resend", "auth.email_verification.verify"] },
     ],
   },
   {
@@ -62,6 +63,10 @@ const AUDIT_ACTION_GROUPS: Array<{ module: string; options: AuditActionOption[] 
   {
     module: "報告",
     options: [
+      { id: "plan-request", label: "申請升級", actions: ["report.plan.request"] },
+      { id: "plan-approve", label: "核准升級", actions: ["report.plan.approve"] },
+      { id: "plan-decline", label: "退回申請", actions: ["report.plan.decline"] },
+      { id: "plan-downgrade", label: "調回 FREE", actions: ["report.plan.downgrade"] },
       { id: "report-start", label: "開始產生報告", actions: ["report.generate.started"] },
       { id: "report-complete", label: "完成／失敗", actions: ["report.generate.completed"] },
     ],

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, BookOpen, Bot, Building2, ChevronRight, FilePlus2, FileText, MessagesSquare, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, BookOpen, Bot, Building2, ChevronRight, FilePlus2, FileText, MessagesSquare, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 
 import MembershipSessionGuard from "@/components/membership/MembershipSessionGuard";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -134,20 +134,20 @@ function QuickActionSkeleton() {
 
 const chatService: Action = {
   title: "授信 AI 助理",
-  description: "查詢公司財務、授信風險與相關資料，延續多輪問答。",
+  description: "查詢公司財報與授信風險，接續先前的對話。",
   href: "/chatbot",
   icon: Bot,
 };
 const reportService: Action = {
   title: "跨領域報告產生器",
-  description: "使用範例或自備資料整理 Markdown 大綱，並產出 DOCX 報告。",
+  description: "用範例或自備資料建立大綱，產出 DOCX 報告。",
   href: "/report-generator",
   icon: FileText,
   teal: true,
 };
 const quickChatActions: Action[] = [
   { title: "查詢公司財報", description: "使用財報查詢範本開始對話", href: "/chatbot?new=1&quick=financial-report", icon: Building2 },
-  { title: "開始 AI 問答", description: "用自然語言查詢授信、財務與風險資訊", href: "/chatbot?new=1", icon: MessagesSquare, teal: true },
+  { title: "開始 AI 問答", description: "查詢授信、財務與風險資訊", href: "/chatbot?new=1", icon: MessagesSquare, teal: true },
 ];
 const newReportAction: Action = {
   title: "建立新報告",
@@ -215,11 +215,11 @@ function WorkspaceContent({ sessionPending = false }: { sessionPending?: boolean
   return (
     <main className={styles.workspace}>
       <div className={styles.container}>
-        <p className={styles.welcome}>{user && !sessionPending ? `歡迎回來，${user.displayName || user.username}` : "歡迎回來"}</p>
         <section className={styles.hero} aria-labelledby="workspace-title">
           <div>
+            <p className={styles.welcome}>{user && !sessionPending ? `歡迎回來，${user.displayName || user.username}` : "歡迎回來"}</p>
             <h1 id="workspace-title">通用報告平台</h1>
-            <p>AI 問答與跨領域報告生成</p>
+            <p className={styles.subtitle}>AI 問答與跨領域報告生成</p>
           </div>
         </section>
 
@@ -296,6 +296,15 @@ function WorkspaceContent({ sessionPending = false }: { sessionPending?: boolean
                 </Link>
               </section>
             ) : null}
+
+            {!sessionPending && (
+              <Link href="/profile" className={styles.guide}>
+                <UserRound aria-hidden="true" />
+                <strong>個人資料</strong>
+                <span>帳號、方案與使用量</span>
+                <ChevronRight aria-hidden="true" />
+              </Link>
+            )}
 
             {sessionPending ? (
               <div className={styles.guide} aria-hidden="true">

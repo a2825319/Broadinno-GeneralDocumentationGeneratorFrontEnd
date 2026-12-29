@@ -6,21 +6,20 @@ import { useState } from "react";
 import { Close as PopoverClose } from "@radix-ui/react-popover";
 import FunctionsIcon from "@mui/icons-material/Functions";
 import {
-  Bot,
   Check,
   ChevronDown,
   ChevronRight,
-  Database,
   Files,
   FileText,
   House,
   LayoutGrid,
-  Library,
   LogOut,
   Settings,
+  UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useGuestLinks, useSiteNavigation } from "@/hooks/useSiteNavigation";
 import { useWorkspace } from "@/hooks/useWorkspace";
 import { clearAuthTokens, logoutMembership } from "@/services/api/membershipAuthApi";
 import { cn } from "@/utils/cn";
@@ -159,6 +158,19 @@ const menuSurface = "max-h-[var(--radix-popover-content-available-height)] max-w
 const avatar = "grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#123b69] text-xs font-bold text-white ring-1 ring-[#c3d7ef]";
 const accountPill = "flex min-h-[44px] max-w-full items-center gap-2.5 rounded-full border border-[#dee8f4] bg-white px-1.5 pr-2.5 sm:pr-3";
 
+function GuestAccountLink() {
+  const { login, register } = useGuestLinks();
+  const onLogin = usePathname() === "/login";
+  return (
+    <Link
+      className={cn("whitespace-nowrap rounded-full bg-[#123b69] px-3 py-2 text-xs font-semibold text-white hover:bg-[#184c85] sm:text-sm", focusOutline)}
+      href={onLogin ? register : login}
+    >
+      {onLogin ? "註冊" : "登入"}
+    </Link>
+  );
+}
+
 function AccountMenu() {
   const router = useRouter();
   const { user, data, isLoading } = useWorkspace();
@@ -225,12 +237,18 @@ function AccountMenu() {
         <div className="flex items-start gap-3 rounded-xl bg-[#f3f7fc] p-3">
           <span aria-hidden="true" className={cn(avatar, "h-9 w-9")}>{initials}</span>
           <div className="min-w-0">
-            <div className="break-words text-sm font-semibold text-[#102e53]">{displayName}</div>
-            {user.username !== displayName ? <div className="break-words text-xs text-[#4a6380]">{user.username}</div> : null}
+            <div className="break-all text-sm font-semibold text-[#102e53]">{displayName}</div>
+            {user.username !== displayName ? <div className="break-all text-xs text-[#4a6380]">{user.username}</div> : null}
             <div className="break-all text-xs text-[#4a6380]">{user.email}</div>
             {roles ? <div className="mt-1 break-words text-xs font-medium text-[#315b87]">{roles}</div> : null}
           </div>
         </div>
+        <PopoverClose asChild>
+          <Link href="/profile" className={cn("mt-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm font-semibold text-[#123b69] hover:bg-[#f1f6fd]", focusOutline)}>
+            <UserRound aria-hidden="true" className="h-4 w-4 shrink-0" /> 個人資料
+            <ChevronRight aria-hidden="true" className="ml-auto h-4 w-4 text-slate-500" />
+          </Link>
+        </PopoverClose>
         <button
           type="button"
           onClick={handleLogout}
@@ -256,51 +274,46 @@ const menuIcon = "grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#eff5f
 
 export function Navbar() {
   const pathname = usePathname();
-  const { data, isLoading } = useWorkspace();
+  const { user, features, applications, isLoading } = useSiteNavigation();
   const [formulaOpen, setFormulaOpen] = useState(false);
-  const features = data?.features;
-  const showSkeleton = isLoading && !data;
-  const isAuthSection = /^\/(login|forgot-password|reset-password|verify-email)(\/|$)/.test(pathname);
   const isAdmin = pathname.startsWith("/membership");
-  const isApplication = ["/chatbot", "/negative-news", "/expert-knowledge", "/external-knowledge", "/report-generator"]
+  const isReportGenerator = pathname === "/report-generator" || pathname.startsWith("/report-generator/");
+  const isApplication = ["/chatbot", "/negative-news", "/expert-knowledge", "/external-knowledge"]
     .some((path) => pathname === path || pathname.startsWith(`${path}/`));
-  const applicationLinks = [
-    { visible: features?.chat, href: "/chatbot", label: "授信 AI 助理", Icon: Bot },
-    { visible: features?.reports, href: "/report-generator", label: "跨領域報告產生器", Icon: FileText },
-    { visible: features?.expertKnowledge, href: "/expert-knowledge", label: "專家知識庫", Icon: Library },
-    { visible: features?.warehouse, href: "/external-knowledge", label: "資料倉儲", Icon: Database },
-  ];
-  const visibleApplications = applicationLinks.filter(({ visible }) => visible);
-  const activeApplication = applicationLinks.find(({ href }) => pathname === href)
-    ?? applicationLinks.find(({ href }) => pathname.startsWith(`${href}/`));
+  const denseNav = applications.length > 0 && features?.administrationPath;
+  const navLink = cn(
+    primaryLink,
+    "max-sm:text-xs",
+    denseNav && "max-[359px]:px-1 max-sm:[&>svg:first-child]:hidden lg:max-xl:gap-1 lg:max-xl:px-2",
+  );
+  const activeApplication = applications.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
 
   return (
-    <div className="mx-auto grid max-w-[1680px] grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(56px,auto)_auto] items-center gap-x-3 px-3 sm:grid-rows-[minmax(64px,auto)_auto] sm:px-6 lg:min-h-[72px] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:grid-rows-1 lg:px-10">
+    <div className="mx-auto grid max-w-[1680px] grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(56px,auto)_auto] items-center gap-x-3 px-3 sm:grid-rows-[minmax(64px,auto)_auto] sm:px-6 lg:min-h-[72px] lg:grid-cols-[1fr_auto_1fr] lg:grid-rows-1 lg:px-10">
       <Link
         href="/"
-        className={cn("col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 justify-self-start rounded-xl text-base font-extrabold text-[#102e53] sm:text-lg", focusOutline)}
+        className={cn("col-start-1 row-start-1 flex items-center gap-1.5 justify-self-start rounded-xl text-sm font-extrabold text-[#102e53] sm:gap-2.5 sm:text-lg", focusOutline)}
       >
         <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#2769aa] to-[#123a6b] text-white shadow-sm ring-1 ring-inset ring-white/20">
           <Files className="h-5 w-5" />
         </span>
         <span className="whitespace-nowrap">通用報告平台</span>
       </Link>
-      {!isAuthSection ? (
+      {features ? (
         <>
-          <nav aria-label="主要導覽" aria-busy={showSkeleton} className="col-span-2 row-start-2 mb-2 flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 justify-self-center rounded-full border border-[#e1eaf5] bg-[#f3f7fc] p-1 sm:gap-1 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mb-0">
-            <Link href="/" aria-current={pathname === "/" ? "page" : undefined} className={primaryLink}>
+          <nav aria-label="主要導覽" className="col-span-2 row-start-2 mb-2 flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 justify-self-center rounded-full border border-[#e1eaf5] bg-[#f3f7fc] p-1 sm:gap-1 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mb-0">
+            <Link href="/" aria-current={pathname === "/" ? "page" : undefined} className={navLink}>
               <House aria-hidden="true" className="h-4 w-4 shrink-0" /> 工作台
             </Link>
-            {showSkeleton ? [0, 1].map((tab) => (
-              <span key={tab} aria-hidden="true" className="flex min-h-[44px] items-center gap-1 px-1.5 sm:gap-2 sm:px-4">
-                <Skeleton className="h-4 w-4 rounded" />
-                <Skeleton className="h-3 w-[3.5rem] rounded-full" />
-              </span>
-            )) : null}
-            {visibleApplications.length > 0 ? (
+            {features?.reports ? (
+              <Link href="/report-generator" aria-current={isReportGenerator ? "page" : undefined} className={navLink}>
+                <FileText aria-hidden="true" className="h-4 w-4 shrink-0" /> 跨領域報告產生器
+              </Link>
+            ) : null}
+            {applications.length > 0 ? (
               <Popover>
                 <PopoverTrigger asChild>
-                  <button type="button" aria-current={isApplication ? "page" : undefined} className={primaryLink}>
+                  <button type="button" aria-current={isApplication ? "page" : undefined} className={navLink}>
                     <LayoutGrid aria-hidden="true" className="h-4 w-4 shrink-0" /> 應用服務
                     <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-[#4a6380] transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none sm:h-3.5 sm:w-3.5" />
                   </button>
@@ -313,7 +326,7 @@ export function Navbar() {
                   className={cn(menuSurface, "grid w-72 gap-0.5")}
                   onCloseAutoFocus={(event) => { if (formulaOpen) event.preventDefault(); }}
                 >
-                  {visibleApplications.map(({ href, label, Icon }) => (
+                  {applications.map(({ href, label, Icon }) => (
                     <PopoverClose key={href} asChild>
                       <Link href={href} aria-current={activeApplication?.href === href ? "page" : undefined} className={menuLink}>
                         <span className={menuIcon}><Icon aria-hidden="true" className="h-4 w-4" /></span>
@@ -339,17 +352,17 @@ export function Navbar() {
               </Popover>
             ) : null}
             {features?.administrationPath ? (
-              <Link href={features.administrationPath} aria-current={isAdmin ? "page" : undefined} className={primaryLink}>
+              <Link href={features.administrationPath} aria-current={isAdmin ? "page" : undefined} className={navLink}>
                 <Settings aria-hidden="true" className="h-4 w-4 shrink-0" /> 系統管理
               </Link>
             ) : null}
           </nav>
           <FormulaHelperDialog open={formulaOpen && Boolean(features?.chat)} onOpenChange={setFormulaOpen} />
-          <div className="col-start-2 row-start-1 min-w-0 justify-self-end lg:col-start-3">
-            <AccountMenu />
-          </div>
         </>
       ) : null}
+      <div className="col-start-2 row-start-1 flex items-center justify-self-end lg:col-start-3">
+        {!user && !isLoading ? <GuestAccountLink /> : <AccountMenu />}
+      </div>
     </div>
   );
 }

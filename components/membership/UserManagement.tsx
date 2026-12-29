@@ -39,7 +39,6 @@ import { Input } from "@/components/ui/input";
 import {
   getMembershipAccessToken,
   getStoredAuthUser,
-  requestMembershipEmailVerification,
   type AuthUser,
 } from "@/services/api/membershipAuthApi";
 import { useMembershipPermissions } from "@/hooks/useMembershipPermissions";
@@ -52,6 +51,10 @@ import {
   fetchMembershipUsers,
   lockMembershipUser,
   resetMembershipUserPassword,
+  reviewReportPlan,
+  resendUserVerification,
+  type VerificationFilter,
+  type PlanDecision,
   unlockMembershipUser,
   updateMembershipUser,
   updateMembershipUserProfile,
@@ -154,6 +157,11 @@ export default function UserManagement() {
   const { hasPermission } = useMembershipPermissions();
   const canWriteUsers = hasPermission("membership.write");
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [verification, setVerification] = useState<VerificationFilter>("");
+  const [resendingId, setResendingId] = useState<string | null>(null);
+  const [pendingUpgrade, setPendingUpgrade] = useState(false);
+  const [review, setReview] = useState<{ user: MembershipUser; decision: PlanDecision } | null>(null);
+  const decisionLabels = { APPROVE: "核准升級", DECLINE: "退回申請", DOWNGRADE: "調回 FREE" };
   const [rowCount, setRowCount] = useState(0);
   const [paginationModel, setPaginationModel] = useState<GridPaginationModel>({
     page: 0,
@@ -179,6 +187,8 @@ export default function UserManagement() {
     try {
       setIsLoading(true);
       const result = await fetchMembershipUsers({
+        pendingUpgrade,
+        verification,
         page: paginationModel.page + 1,
         pageSize: paginationModel.pageSize,
       });
@@ -194,6 +204,8 @@ export default function UserManagement() {
       setIsLoading(false);
     }
   }, [
+    pendingUpgrade,
+    verification,
     paginationModel.page,
     paginationModel.pageSize,
     router,
@@ -307,6 +319,25 @@ export default function UserManagement() {
     }
   }, [loadUsers]);
 
+  async function confirmPlanReview() {
+    if (!review || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      await reviewReportPlan(review.user, review.decision);
+      toast.success(`已${decisionLabels[review.decision]}`);
+      setReview(null);
+      if (pendingUpgrade && users.length === 1 && paginationModel.page > 0) {
+        setPaginationModel(current => ({ ...current, page: current.page - 1 }));
+      } else {
+        await loadUsers();
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "更新方案失敗");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   async function confirmDeleteUser() {
     if (!pendingDeleteUser || isDeletingUser) return;
     try {
@@ -322,18 +353,16 @@ export default function UserManagement() {
     }
   }
 
-  async function handleRequestEmailVerification() {
+  async function resendVerification(user: MembershipUser) {
+    setResendingId(user.id);
     try {
-      const result = await requestMembershipEmailVerification();
-      if (result.verificationToken) {
-        // NOTE: 目前尚未串接實際寄信，所以暫時用 toast 顯示 verification token 供開發測試。
-        // 正式產品應改為寄送 Email 驗證連結，不應在 UI 直接露出 token。
-        toast.success(`Email 驗證 token：${result.verificationToken}`);
-      } else {
-        toast.success("已建立 Email 驗證請求");
-      }
+      await resendUserVerification(user.id);
+      toast.success(`已提交寄送至 ${user.email}，請使用最新一封驗證信。`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Email 驗證請求失敗");
+      toast.error(error instanceof Error ? error.message : "補寄申請失敗");
+    } finally {
+      await loadUsers();
+      setResendingId(null);
     }
   }
 
@@ -351,6 +380,78 @@ export default function UserManagement() {
             <div className="truncate text-xs text-slate-500">
               {params.row.username}
             </div>
+          </div>
+        ),
+      },
+      {
+        field: "emailVerifiedAt",
+        headerName: "註冊信箱驗證",
+        minWidth: 275,
+        sortable: false,
+        renderCell: ({ row }: GridRenderCellParams<MembershipUser>) => {
+          const pending = row.emailVerificationRequired && !row.emailVerifiedAt;
+          const expired = row.verificationExpiresAt && Date.parse(row.verificationExpiresAt) <= Date.now();
+          const failed = row.verificationDelivery === "FAILED";
+          const delivery = failed ? "寄送失敗" : expired ? "連結過期" :
+            row.verificationDelivery === "SENT" ? "已送交寄信服務" :
+            row.verificationDelivery === "SENDING" ? "寄送中" : "尚未寄送";
+          const color = row.emailVerifiedAt ? "text-emerald-700" : !pending ? "text-slate-500" :
+            failed || expired ? "text-rose-700" : "text-amber-800";
+          return (
+            <div className="flex h-full items-center justify-between gap-2">
+              <div className="grid gap-1 leading-tight">
+                <span className={`text-sm font-semibold ${color}`}>
+                  {row.emailVerifiedAt ? "已驗證" : pending ? `待驗證 · ${delivery}` : "免驗證"}
+                </span>
+                <span className="text-xs text-slate-500">
+                  {row.emailVerifiedAt ? formatDateTime(row.emailVerifiedAt) :
+                    row.verificationSentAt ? `寄送 ${formatDateTime(row.verificationSentAt)}` :
+                    `建立 ${formatDateTime(row.createdAt)}`}
+                </span>
+              </div>
+              {canWriteUsers && pending && row.status === "ACTIVE" && (
+                <Button size="sm" variant="outline" disabled={resendingId !== null}
+                  aria-label={`補寄驗證信給 ${row.email}`} onClick={() => void resendVerification(row)}>
+                  {resendingId === row.id ? "寄送中" : "補寄"}
+                </Button>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        field: "status",
+        headerName: "帳號狀態",
+        minWidth: 110,
+        renderCell: (params: GridRenderCellParams<MembershipUser>) => (
+          <div className="flex h-full items-center">
+            {params.row.status === "ACTIVE" && params.row.emailVerificationRequired && !params.row.emailVerifiedAt
+              ? <Chip size="small" label="待驗證" color="warning" variant="outlined" />
+              : <MembershipStatusChip status={params.row.status} />}
+          </div>
+        ),
+      },
+      {
+        field: "reportPlan",
+        headerName: "報告方案",
+        minWidth: 215,
+        sortable: false,
+        renderCell: ({ row }: GridRenderCellParams<MembershipUser>) => (
+          <div className="flex h-full items-center gap-2 text-sm">
+            {row.reportUpgradeRequestedAt ? (
+              <>
+                <span title={new Date(row.reportUpgradeRequestedAt).toLocaleString("zh-TW")} className="font-semibold text-amber-800">待審核</span>
+                {canWriteUsers && <>
+                  <Button size="sm" disabled={authUser?.id === row.id} onClick={() => setReview({ user: row, decision: "APPROVE" })}>核准</Button>
+                  <Button size="sm" variant="outline" onClick={() => setReview({ user: row, decision: "DECLINE" })}>退回</Button>
+                </>}
+              </>
+            ) : row.reportPlan === "PAID" ? (
+              <>
+                <span className="font-semibold text-emerald-700">付費</span>
+                {canWriteUsers && <Button size="sm" variant="outline" onClick={() => setReview({ user: row, decision: "DOWNGRADE" })}>調回 FREE</Button>}
+              </>
+            ) : "FREE"}
           </div>
         ),
       },
@@ -380,16 +481,6 @@ export default function UserManagement() {
         minWidth: 140,
         flex: 0.6,
         valueGetter: (_, row) => row.managerDisplayName || "-",
-      },
-      {
-        field: "status",
-        headerName: "帳號狀態",
-        minWidth: 110,
-        renderCell: (params: GridRenderCellParams<MembershipUser>) => (
-          <div className="flex h-full items-center">
-            <MembershipStatusChip status={params.row.status} />
-          </div>
-        ),
       },
       {
         field: "lockedUntil",
@@ -485,20 +576,39 @@ export default function UserManagement() {
             <div>
               <h1 className="text-2xl font-semibold text-[#12344a]">會員帳號管理</h1>
               <p className="mt-1 text-sm text-[#5d7b90]">
-                管理企業使用者帳號、狀態、鎖定與密碼維護。
+                待驗證會員完成信箱驗證後才能登入。
                 {authUser ? ` 目前登入：${authUser.displayName}` : ""}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {canWriteUsers && <Button
+                variant={pendingUpgrade ? "default" : "outline"}
+                aria-pressed={pendingUpgrade}
+                disabled={isLoading}
+                onClick={() => {
+                  setPendingUpgrade(!pendingUpgrade);
+                  setPaginationModel(current => ({ ...current, page: 0 }));
+                }}
+              >{pendingUpgrade ? "取消升級篩選" : "待審核升級申請"}</Button>}
               <Button variant="outline" onClick={() => void loadUsers()}>
                 <RefreshCw className="h-4 w-4" />
                 重新整理
               </Button>
-              {/* TEMPORARY: 寄送 Email 驗證信尚未完成，此紅色標示為權宜處理，完成後移除。 */}
-              <Button variant="outline" className="border-rose-200 text-rose-700 hover:bg-rose-50" onClick={handleRequestEmailVerification}>
-                <CheckCircle2 className="h-4 w-4" />
-                Email 驗證(尚未完成)
-              </Button>
+              <select
+                className="h-9 rounded-md border border-input bg-white px-3 text-sm"
+                aria-label="篩選信箱驗證狀態"
+                value={verification}
+                disabled={isLoading}
+                onChange={(event) => {
+                  setVerification(event.target.value as VerificationFilter);
+                  setPaginationModel(current => ({ ...current, page: 0 }));
+                }}
+              >
+                <option value="">所有驗證狀態</option>
+                <option value="pending">待驗證</option>
+                <option value="failed">寄送失敗</option>
+                <option value="verified">已驗證</option>
+              </select>
               {canWriteUsers ? (
                 <Button onClick={openCreateDialog} className="bg-[#235c7c] text-white hover:bg-[#16445f]">
                   <Plus className="h-4 w-4" />
@@ -578,6 +688,27 @@ export default function UserManagement() {
             </div>
           </form>
         </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!review} onOpenChange={open => { if (!open && !isSubmitting) setReview(null); }}>
+        {review && <DialogContent className="max-w-md bg-white text-slate-900">
+          <DialogHeader>
+            <DialogTitle>{decisionLabels[review.decision]}</DialogTitle>
+            <DialogDescription className="break-all text-slate-600">
+              {review.user.displayName}（{review.user.email}）
+              {review.user.reportUpgradeRequestedAt && <span className="mt-1 block">申請時間 {new Date(review.user.reportUpgradeRequestedAt).toLocaleString("zh-TW")}</span>}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-sm leading-6">
+            {review.decision === "APPROVE" ? "請先確認付款。核准後立即套用付費額度，今日已用次數會保留。"
+              : review.decision === "DECLINE" ? "退回後會員會看到通知，並可重新申請。"
+              : "會員將立即改用 FREE 額度，今日已用次數會保留。"}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" disabled={isSubmitting} onClick={() => setReview(null)}>取消</Button>
+            <Button disabled={isSubmitting} onClick={() => void confirmPlanReview()}>確認{decisionLabels[review.decision]}</Button>
+          </div>
+        </DialogContent>}
       </Dialog>
 
       <DeleteConfirmationDialog

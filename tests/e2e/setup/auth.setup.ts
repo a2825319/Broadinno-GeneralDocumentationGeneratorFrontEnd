@@ -1,3 +1,4 @@
+import { dummyTurnstileToken } from "../support/turnstile";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -36,7 +37,7 @@ async function login(
   password: string,
 ): Promise<LoginResult> {
   const response = await request.post(`${backendURL}/api/membership/auth/login`, {
-    data: { login: loginName, password, rememberMe: false },
+    data: { login: loginName, password, rememberMe: false, turnstileToken: dummyTurnstileToken },
   });
   return expectEnvelope<LoginResult>(response);
 }

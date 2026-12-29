@@ -1,3 +1,4 @@
+import { dummyTurnstileToken } from "./turnstile";
 import { APIRequestContext, expect } from "@playwright/test";
 
 type ApiEnvelope<T> = {
@@ -31,6 +32,7 @@ export async function loginAsAuditAdmin(request: APIRequestContext): Promise<str
       login: process.env.E2E_TEST_LOGIN ?? "playwrighttestuser",
       password: process.env.E2E_TEST_PASSWORD ?? "PlaywrightTest123!",
       rememberMe: false,
+      turnstileToken: dummyTurnstileToken,
     },
   });
   const body = (await response.json()) as ApiEnvelope<LoginResult>;

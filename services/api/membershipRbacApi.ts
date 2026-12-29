@@ -138,7 +138,11 @@ export async function fetchRolePermissionIds(roleId: string) {
     headers: getMembershipAuthHeaders(),
     cache: "no-store",
   });
-  return parseApiResponse<{ roleId: string; permissionIds: string[] }>(response);
+  return parseApiResponse<{
+    roleId: string;
+    permissionIds: string[];
+    allowedPermissionIds?: string[] | null;
+  }>(response);
 }
 
 export async function setRolePermissionIds(roleId: string, ids: string[]) {

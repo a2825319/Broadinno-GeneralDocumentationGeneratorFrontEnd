@@ -1,3 +1,4 @@
+import { dummyTurnstileToken } from "../support/turnstile";
 import { expect, test } from "@playwright/test";
 // API 查詢輔助函式使用的請求型別
 import type { APIRequestContext } from "@playwright/test";
@@ -113,7 +114,7 @@ test("TC-DB-USER-001 使用者生命週期、篩選、鎖定與密碼更新皆�
     expect((await expectEnvelope<{ users: MembershipUser[] }>(lockedListResponse)).users).toHaveLength(1);
 
     const lockedLogin = await page.request.post(`${backendURL}/api/membership/auth/login`, {
-      data: { login: username, password: originalPassword, rememberMe: false },
+      data: { login: username, password: originalPassword, rememberMe: false, turnstileToken: dummyTurnstileToken },
     });
     expect(lockedLogin.ok()).toBe(false);
 
@@ -131,11 +132,11 @@ test("TC-DB-USER-001 使用者生命週期、篩選、鎖定與密碼更新皆�
     );
 
     const newPasswordLogin = await page.request.post(`${backendURL}/api/membership/auth/login`, {
-      data: { login: username, password: newPassword, rememberMe: false },
+      data: { login: username, password: newPassword, rememberMe: false, turnstileToken: dummyTurnstileToken },
     });
     expect(newPasswordLogin.ok()).toBe(true);
     const oldPasswordLogin = await page.request.post(`${backendURL}/api/membership/auth/login`, {
-      data: { login: username, password: originalPassword, rememberMe: false },
+      data: { login: username, password: originalPassword, rememberMe: false, turnstileToken: dummyTurnstileToken },
     });
     expect(oldPasswordLogin.ok()).toBe(false);
 
@@ -146,7 +147,7 @@ test("TC-DB-USER-001 使用者生命週期、篩選、鎖定與密碼更新皆�
       }),
     );
     const inactiveLogin = await page.request.post(`${backendURL}/api/membership/auth/login`, {
-      data: { login: username, password: newPassword, rememberMe: false },
+      data: { login: username, password: newPassword, rememberMe: false, turnstileToken: dummyTurnstileToken },
     });
     expect(inactiveLogin.ok()).toBe(false);
 

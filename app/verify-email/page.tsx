@@ -1,58 +1,185 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
-import { BadgeCheck } from "lucide-react";
-import { toast } from "sonner";
+import Link from "next/link";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { CheckCircle2, LoaderCircle, Mail } from "lucide-react";
 
+import { AuthLayout } from "@/components/auth/AuthLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { verifyMembershipEmail } from "@/services/api/membershipAuthApi";
+import {
+  MembershipApiError,
+  requestMembershipEmailVerification,
+  verifyMembershipEmail,
+} from "@/services/api/membershipAuthApi";
+
+type Stage = "checking" | "sent" | "failed" | "invalid" | "verified" | "resend";
+const messages = {
+  checking: ["正在驗證信箱", "請稍候，我們正在確認驗證連結。"],
+  sent: ["請查看註冊信", "請點選信中的「驗證電子信箱」，完成後即可登入。"],
+  failed: [
+    "驗證信寄送失敗",
+    "帳號已建立，尚未開通。請稍後補寄，不需要重新註冊。",
+  ],
+  invalid: ["無法完成驗證", "請使用最新一封驗證信，或申請補寄。"],
+  verified: ["信箱驗證完成", "現在可以使用註冊信箱和密碼登入，開始製作報告。"],
+  resend: ["補寄驗證信", "輸入註冊時使用的電子信箱，即可申請補寄。"],
+};
 
 export default function VerifyEmailPage() {
-  const [token, setToken] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [stage, setStage] = useState<Stage>("checking");
+  const [loginHref, setLoginHref] = useState("/login");
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const started = useRef(false);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setToken(params.get("token") || "");
+    if (started.current) return;
+    started.current = true;
+    const query = new URLSearchParams(window.location.search);
+    const next = query.get("next");
+    if (next) setLoginHref(`/login?next=${encodeURIComponent(next)}`);
+    setEmail(sessionStorage.getItem("membership.registeredLogin") || "");
+    const hash = window.location.hash;
+    if (!hash) {
+      const delivery = query.get("delivery");
+      setStage(
+        delivery === "sent" || delivery === "failed" ? delivery : "resend",
+      );
+      if (delivery === "sent" || delivery === "failed") setSeconds(60);
+      return;
+    }
+    // Keep the credential out of the HTTP URL, browser history and storage.
+    window.history.replaceState(
+      window.history.state,
+      "",
+      window.location.pathname + window.location.search,
+    );
+    const token = new URLSearchParams(hash.slice(1)).get("token") || "";
+    if (!/^[A-Za-z0-9_-]{64}$/.test(token)) {
+      setStage("invalid");
+      return;
+    }
+    verifyMembershipEmail(token)
+      .then(() => setStage("verified"))
+      .catch((err) => {
+        setStage("invalid");
+        setError(
+          err instanceof MembershipApiError
+            ? err.message
+            : "連線失敗，請重新開啟信中的連結。",
+        );
+      });
   }, []);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (!seconds) return;
+    const timer = window.setTimeout(() => setSeconds(seconds - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [seconds]);
+
+  async function resend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || seconds) return;
+    setBusy(true);
+    setNotice("");
+    setError("");
     try {
-      setIsSubmitting(true);
-      await verifyMembershipEmail(token);
-      toast.success("Email 已驗證");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Email 驗證失敗");
+      await requestMembershipEmailVerification(email.trim());
+      sessionStorage.setItem("membership.registeredLogin", email.trim());
+      setStage("resend");
+      setNotice(
+        "已收到申請。若此信箱尚待驗證且未達寄送上限，系統會補寄驗證信。",
+      );
+      setSeconds(60);
+    } catch (err) {
+      setError(
+        err instanceof MembershipApiError
+          ? err.message
+          : "暫時無法申請補寄，請稍後再試。",
+      );
     } finally {
-      setIsSubmitting(false);
+      setBusy(false);
     }
   }
 
+  const [title, description] = messages[stage];
   return (
-    <main className="grid h-full place-items-center overflow-auto bg-[#f8fcff] px-4 py-8">
-      <section className="w-full max-w-lg rounded-lg border border-[#d6e8f4] bg-white p-6 shadow-[0_18px_48px_rgba(35,92,124,0.10)]">
-        <div className="mb-6 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#235c7c] text-white">
-            <BadgeCheck className="h-5 w-5" />
-          </span>
-          <div>
-            {/* TEMPORARY: 驗證信寄送尚未完成，目前僅能手動輸入 token；完成後移除此權宜標示。 */}
-            <h1 className="text-xl font-semibold text-rose-700">Email 驗證(尚未完成)</h1>
-            <p className="text-sm text-[#5d7b90]">輸入 verification token 完成驗證。</p>
-          </div>
-        </div>
-        <form className="grid gap-4" onSubmit={handleSubmit}>
-          <label className="grid gap-1.5 text-sm font-medium text-slate-700">
-            Verification Token
-            <Input id="email-verification-token-input" value={token} onChange={(event) => setToken(event.target.value)} required />
-          </label>
-          <Button id="email-verification-submit-button" type="submit" disabled={isSubmitting} className="bg-[#235c7c] text-white hover:bg-[#16445f]">
-            驗證 Email
-          </Button>
-        </form>
-      </section>
-    </main>
+    <AuthLayout mode="register" title={title} description={description}>
+      <div className="grid gap-5">
+        {stage === "checking" && (
+          <LoaderCircle
+            aria-hidden
+            className="size-8 animate-spin text-blue-700"
+          />
+        )}
+        {stage === "verified" && (
+          <CheckCircle2 aria-hidden className="size-10 text-emerald-700" />
+        )}
+        {stage !== "checking" && stage !== "verified" && (
+          <form onSubmit={resend} className="grid gap-4">
+            <label
+              htmlFor="verification-email"
+              className="text-sm font-semibold"
+            >
+              註冊信箱 <span className="text-rose-700">必填</span>
+            </label>
+            <div className="relative">
+              <Mail
+                aria-hidden
+                className="absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-500"
+              />
+              <Input
+                id="verification-email"
+                type="email"
+                autoComplete="email"
+                maxLength={254}
+                required
+                value={email}
+                disabled={busy}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setNotice("");
+                  setError("");
+                }}
+                placeholder="name@example.com"
+              />
+            </div>
+            <p className="text-sm leading-6 text-slate-600">
+              沒收到信？請查看垃圾郵件，搜尋寄件人
+              <span className="block break-all font-medium text-slate-800">
+                noreply@notify.broadinno.com.tw
+              </span>
+              每小時最多 5 封，請使用最新一封的連結。
+            </p>
+            {error && (
+              <p role="alert" className="text-sm text-rose-700">
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p role="status" className="text-sm text-emerald-800">
+                {notice}
+              </p>
+            )}
+            <Button type="submit" disabled={busy || seconds > 0}>
+              {busy
+                ? "申請中…"
+                : seconds
+                  ? `${seconds} 秒後可補寄`
+                  : "補寄驗證信"}
+            </Button>
+          </form>
+        )}
+        {stage !== "checking" && (
+          <Link href={loginHref} className="text-center font-semibold">
+            {stage === "verified" ? "前往登入" : "返回登入"}
+          </Link>
+        )}
+      </div>
+    </AuthLayout>
   );
 }

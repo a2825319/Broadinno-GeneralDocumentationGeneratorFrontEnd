@@ -1,3 +1,4 @@
+import type { ReportLimits, ReportPlan } from "@/services/api/reportGeneratorApi";
 import { BACKEND_API_PATHS, fetchBackendApi } from "@/utils/api";
 
 export type AuthUser = {
@@ -8,6 +9,18 @@ export type AuthUser = {
   status: string;
   emailVerifiedAt: string | null;
   mustChangePassword: boolean;
+};
+
+export type MemberProfile = Omit<AuthUser, "mustChangePassword"> & {
+  emailVerificationRequired: boolean;
+  createdAt: string;
+  lastLoginAt: string | null;
+  plan: ReportPlan;
+  upgradeRequestedAt: string | null;
+  limits: ReportLimits;
+  remaining: ReportLimits;
+  resetsAt: string;
+  history: (ReportLimits & { day: string })[];
 };
 
 export type AuthTokenResult = {
@@ -35,10 +48,16 @@ const ACCESS_TOKEN_KEY = "membership.accessToken";
 const REFRESH_TOKEN_KEY = "membership.refreshToken";
 const AUTH_USER_KEY = "membership.user";
 
+export class MembershipApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) {
+    super(message);
+  }
+}
+
 async function parseApiResponse<T>(response: Response): Promise<T> {
   const body = (await response.json()) as ApiResponse<T>;
   if (!response.ok || !body.success || !body.data) {
-    throw new Error(body.error?.message || "認證 API 呼叫失敗");
+    throw new MembershipApiError(body.error?.message || "認證 API 呼叫失敗", response.status, body.error?.code);
   }
   return body.data;
 }
@@ -86,7 +105,33 @@ export function clearAuthTokens() {
   window.localStorage.removeItem(AUTH_USER_KEY);
 }
 
+export async function fetchMyProfile(signal: AbortSignal) {
+  const response = await fetchBackendApi(authPath("/profile"), { cache: "no-store", signal });
+  return parseApiResponse<MemberProfile>(response);
+}
+
+export async function fetchTurnstileSiteKey(signal: AbortSignal) {
+  const response = await fetchBackendApi(authPath("/turnstile"), { cache: "no-store", signal });
+  const data = await parseApiResponse<{ siteKey: string }>(response);
+  return data.siteKey;
+}
+
+export async function registerMembership(payload: {
+  turnstileToken: string;
+  displayName: string;
+  email: string;
+  password: string;
+}) {
+  const response = await fetchBackendApi(authPath("/register"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseApiResponse<{ username: string; verificationSent: boolean }>(response);
+}
+
 export async function loginMembership(payload: {
+  turnstileToken: string;
   login: string;
   password: string;
   rememberMe: boolean;
@@ -162,12 +207,13 @@ export async function resetMembershipPassword(payload: {
   return parseApiResponse<{ reset: boolean }>(response);
 }
 
-export async function requestMembershipEmailVerification() {
+export async function requestMembershipEmailVerification(email: string) {
   const response = await fetchBackendApi(authPath("/email-verification/request"), {
     method: "POST",
-    headers: getMembershipAuthHeaders(),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
   });
-  return parseApiResponse<{ accepted: boolean; verificationToken: string | null }>(response);
+  return parseApiResponse<{ accepted: boolean }>(response);
 }
 
 export async function verifyMembershipEmail(token: string) {

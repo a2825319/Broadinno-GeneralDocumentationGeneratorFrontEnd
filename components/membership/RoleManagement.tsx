@@ -46,6 +46,13 @@ export default function RoleManagement() {
   const [permissionGroups, setPermissionGroups] = useState<PermissionGroup[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
+  const [allowedPermissionIds, setAllowedPermissionIds] = useState<string[] | null>(null);
+  const availablePermissions = useMemo(
+    () => allowedPermissionIds === null
+      ? permissions
+      : permissions.filter(({ id }) => allowedPermissionIds.includes(id)),
+    [allowedPermissionIds, permissions],
+  );
   const [roleForm, setRoleForm] = useState<RolePayload>(EMPTY_ROLE);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pendingDeleteRole, setPendingDeleteRole] = useState<Role | null>(null);
@@ -83,6 +90,7 @@ export default function RoleManagement() {
       return;
     }
     setSelectedRole(null);
+    setAllowedPermissionIds(null);
     setRoleForm(EMPTY_ROLE);
     const allPermissionIds = permissions.map((permission) => permission.id);
     setSelectedPermissionIds(new Set(allPermissionIds));
@@ -105,6 +113,7 @@ export default function RoleManagement() {
         isSystem: role.isSystem,
       });
       const result = await fetchRolePermissionIds(role.id);
+      setAllowedPermissionIds(result.allowedPermissionIds ?? null);
       setSelectedPermissionIds(new Set(result.permissionIds));
       setExpandedPermissionSectionIds(getInitialExpandedSectionIds(result.permissionIds));
       setDialogOpen(true);
@@ -166,7 +175,7 @@ export default function RoleManagement() {
   const permissionSections = useMemo(() => {
     const knownGroupIds = new Set(permissionGroups.map((group) => group.id));
     const permissionMap = new Map<string, Permission[]>();
-    permissions.forEach((permission) => {
+    availablePermissions.forEach((permission) => {
       const key = permission.groupId && knownGroupIds.has(permission.groupId) ? permission.groupId : "__ungrouped__";
       permissionMap.set(key, [...(permissionMap.get(key) ?? []), permission]);
     });
@@ -193,7 +202,7 @@ export default function RoleManagement() {
         permissions: ungroupedPermissions,
       },
     ];
-  }, [permissionGroups, permissions]);
+  }, [permissionGroups, availablePermissions]);
 
   function groupSelectionState(groupPermissions: Permission[]) {
     const selectedCount = groupPermissions.filter((permission) => selectedPermissionIds.has(permission.id)).length;
@@ -226,7 +235,7 @@ export default function RoleManagement() {
   }
 
   function selectAllPermissions() {
-    setSelectedPermissionIds(new Set(permissions.map((permission) => permission.id)));
+    setSelectedPermissionIds(new Set(availablePermissions.map((permission) => permission.id)));
   }
 
   function clearAllPermissions() {
@@ -353,7 +362,14 @@ export default function RoleManagement() {
               <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">角色權限</h3>
-                  <p className="mt-1 text-xs text-slate-500">新增角色時可直接勾選此角色可使用的權限功能。</p>
+                  {allowedPermissionIds ? (
+                    <p className="mt-1 text-xs text-amber-800">
+                      變更會套用到所有持有此角色的會員及未來自行註冊的帳號。停用此角色將暫停註冊。
+                      如需額外權限，請在會員帳號管理中為個別會員指派其他角色。
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-xs text-slate-500">勾選此角色可使用的權限功能。</p>
+                  )}
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <Button type="button" variant="outline" size="sm" onClick={selectAllPermissions} className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100">

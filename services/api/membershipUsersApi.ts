@@ -3,7 +3,16 @@ import { getMembershipAuthHeaders } from "@/services/api/membershipAuthApi";
 
 export type MembershipUserStatus = "ACTIVE" | "INACTIVE";
 
+export type VerificationFilter = "" | "pending" | "verified" | "failed";
+
 export type MembershipUser = {
+  emailVerificationRequired: boolean;
+  emailVerifiedAt: string | null;
+  verificationDelivery: "SENDING" | "SENT" | "FAILED" | null;
+  verificationSentAt: string | null;
+  verificationExpiresAt: string | null;
+  reportPlan: "FREE" | "PAID";
+  reportUpgradeRequestedAt: string | null;
   id: string;
   username: string;
   email: string;
@@ -81,6 +90,8 @@ type FetchUsersParams = {
   keyword?: string;
   status?: string;
   locked?: boolean | null;
+  pendingUpgrade?: boolean;
+  verification?: VerificationFilter;
 };
 
 async function parseApiResponse<T>(response: Response): Promise<T> {
@@ -100,6 +111,8 @@ export async function fetchMembershipUsers(params: FetchUsersParams) {
     page: String(params.page),
     pageSize: String(params.pageSize),
   });
+  if (params.verification) searchParams.set("verification", params.verification);
+  if (params.pendingUpgrade) searchParams.set("pendingUpgrade", "true");
   if (params.keyword) searchParams.set("keyword", params.keyword);
   if (params.status) searchParams.set("status", params.status);
   if (params.locked !== null && params.locked !== undefined) {
@@ -206,4 +219,24 @@ export async function resetMembershipUserPassword(
     body: JSON.stringify(payload),
   });
   return parseApiResponse<MembershipUser>(response);
+}
+
+export type PlanDecision = "APPROVE" | "DECLINE" | "DOWNGRADE";
+
+export async function reviewReportPlan(user: MembershipUser, decision: PlanDecision) {
+  const response = await fetchBackendApi(usersPath(`/${encodeURIComponent(user.id)}/report-plan`), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getMembershipAuthHeaders() },
+    body: JSON.stringify({ decision, requestedAt: user.reportUpgradeRequestedAt }),
+  });
+  return parseApiResponse<MembershipUser>(response);
+}
+
+
+export async function resendUserVerification(userId: string) {
+  const response = await fetchBackendApi(usersPath(`/${userId}/resend-verification`), {
+    method: "POST",
+    headers: getMembershipAuthHeaders(),
+  });
+  return parseApiResponse<{ accepted: boolean }>(response);
 }

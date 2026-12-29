@@ -1,3 +1,4 @@
+import type { ReportLimits, ReportPlan, ReportPlans } from "@/services/api/reportGeneratorApi";
 import { BACKEND_API_PATHS, fetchBackendApi } from "@/utils/api";
 import { getMembershipAuthHeaders } from "@/services/api/membershipAuthApi";
 
@@ -108,6 +109,42 @@ export async function fetchMembershipAdminDashboard() {
     cache: "no-store",
   });
   return parseApiResponse<AdminDashboard>(response);
+}
+
+export type AdminReportUsage = ReportPlans & {
+  day: string;
+  resetsAt: string;
+  total: number;
+  usedMembers: number;
+  used: ReportLimits;
+  page: number;
+  pageSize: number;
+  users: {
+    id: string;
+    username: string;
+    displayName: string;
+    status: string;
+    plan: ReportPlan;
+    used: ReportLimits;
+    remaining: ReportLimits;
+  }[];
+};
+
+export async function fetchAdminReportUsage(
+  params: { page: number; pageSize: number; keyword: string; plan: string },
+  signal: AbortSignal,
+) {
+  const query = new URLSearchParams({
+    page: String(params.page),
+    pageSize: String(params.pageSize),
+  });
+  if (params.keyword) query.set("keyword", params.keyword);
+  if (params.plan) query.set("plan", params.plan);
+  const response = await fetchBackendApi(`${adminPath("/report-usage")}?${query}`, {
+    signal,
+    cache: "no-store",
+  });
+  return parseApiResponse<AdminReportUsage>(response);
 }
 
 export async function resetMembershipSeedData() {
